@@ -41,11 +41,21 @@
           <option value="60" selected>60 fps</option>
           <option value="30">30 fps</option>
         </select></label>
+        <label>框選比例 <select id="ratio">
+          <option value="" selected>自訂</option>
+          <option value="16:9">16:9 寬螢幕</option>
+          <option value="9:16">9:16 垂直</option>
+          <option value="1:1">1:1 正方形</option>
+          <option value="3:2">3:2</option>
+          <option value="2:3">2:3</option>
+        </select></label>
+        <label>解析度 <select id="res" disabled><option value="">拖拉框選</option></select></label>
+        <button id="crop-clear" class="secondary small">清除框選</button>
         <button id="rec" disabled>錄新步驟</button>
         <button id="cancel-mode" class="secondary" hidden>改成錄新步驟</button>
         <span id="rec-state" role="status"></span>
       </div>
-      <p class="hint">選好畫面後在預覽上拖拉框選範圍;之後各步沿用,要改就重新拖拉。不框選就錄整個畫面。</p>
+      <p class="hint">選好畫面後在預覽上拖拉框選範圍;之後各步沿用,要改就重新拖拉。不框選就錄整個畫面。選了比例,拖拉時寬高固定成該比例;選解析度會在畫面中央放一個框,在框內拖拉可移動位置。</p>
       <div id="stage" hidden>
         <video id="preview" muted playsinline></video>
         <div id="crop-box" hidden></div>

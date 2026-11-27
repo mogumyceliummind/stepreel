@@ -423,6 +423,7 @@ pickBtn.onclick = async () => {
     });
     recState.textContent = '';
     showCrop();
+    fillResolutions();
     updateRecButton();
   } catch (e) {
     recState.textContent = `沒有選到畫面:${errText(e)}`;
@@ -434,32 +435,123 @@ window.addEventListener('resize', () => {
   renderTimeline();
 });
 
-let dragFrom: { x: number; y: number } | null = null;
+// ---- 框選比例(D-0017) ----
+
+const ratioSel = $<HTMLSelectElement>('ratio');
+const resSel = $<HTMLSelectElement>('res');
+/** 各比例的常用解析度(寬×高) */
+const RESOLUTIONS: Record<string, [number, number][]> = {
+  '16:9': [[1280, 720], [1920, 1080]],
+  '9:16': [[720, 1280], [1080, 1920]],
+  '1:1': [[720, 720], [1080, 1080]],
+  '3:2': [[1080, 720], [1440, 960]],
+  '2:3': [[720, 1080], [960, 1440]],
+};
+
+/** 目前比例的最小偶數單位:寬高都是它的整數倍時,比例精確且寬高都是偶數 */
+function ratioUnit(): { a: number; b: number } | null {
+  if (!ratioSel.value) return null;
+  const [a, b] = ratioSel.value.split(':').map(Number);
+  const k = a % 2 || b % 2 ? 2 : 1;
+  return { a: a * k, b: b * k };
+}
+
+function fillResolutions() {
+  const { w, h } = videoSize();
+  resSel.replaceChildren(new Option('拖拉框選', ''));
+  for (const [rw, rh] of RESOLUTIONS[ratioSel.value] ?? []) {
+    const o = new Option(`${rw}×${rh}`, `${rw}x${rh}`);
+    o.disabled = !w || rw > w || rh > h;
+    if (o.disabled && w) o.text += '(超出畫面)';
+    resSel.add(o);
+  }
+  resSel.disabled = !ratioSel.value;
+}
+
+ratioSel.onchange = fillResolutions;
+$('crop-clear').onclick = () => {
+  crop = null;
+  resSel.value = '';
+  showCrop();
+};
+resSel.onchange = () => {
+  const { w, h } = videoSize();
+  if (!resSel.value || !w) return;
+  const [rw, rh] = resSel.value.split('x').map(Number);
+  if (rw > w || rh > h) return;
+  crop = { x: Math.floor((w - rw) / 4) * 2, y: Math.floor((h - rh) / 4) * 2, width: rw, height: rh };
+  showCrop();
+};
+
+type Drag = { kind: 'draw'; from: { x: number; y: number } } | { kind: 'move'; from: { x: number; y: number }; start: Rect };
+let drag: Drag | null = null;
 function toVideo(e: PointerEvent) {
   const r = preview.getBoundingClientRect();
   const k = videoSize().w / r.width;
   return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
 }
+
+/** 固定比例:以拖拉方向較大的一邊為準,限制在畫面內(往拖拉方向能用的空間) */
+function ratioRect(from: { x: number; y: number }, p: { x: number; y: number }, u: { a: number; b: number }, w: number, h: number): Rect | null {
+  const fx = Math.max(0, Math.min(w, from.x));
+  const fy = Math.max(0, Math.min(h, from.y));
+  const dx = p.x - fx;
+  const dy = p.y - fy;
+  const roomX = dx >= 0 ? w - fx : fx;
+  const roomY = dy >= 0 ? h - fy : fy;
+  let n = Math.max(Math.abs(dx) / u.a, Math.abs(dy) / u.b);
+  n = Math.floor(Math.min(n, roomX / u.a, roomY / u.b));
+  if (n < 1) return null;
+  const width = n * u.a;
+  const height = n * u.b;
+  // 起點對齊偶數,讓框選位置也是偶數
+  const x = dx >= 0 ? Math.ceil(fx / 2) * 2 : Math.floor((fx - width) / 2) * 2;
+  const y = dy >= 0 ? Math.ceil(fy / 2) * 2 : Math.floor((fy - height) / 2) * 2;
+  return {
+    x: Math.max(0, Math.min(w - width, x)) & ~1,
+    y: Math.max(0, Math.min(h - height, y)) & ~1,
+    width,
+    height,
+  };
+}
+
 stage.addEventListener('pointerdown', (e) => {
   if (recorder.active) return;
-  dragFrom = toVideo(e);
+  const p = toVideo(e);
+  const inside = crop && p.x >= crop.x && p.x <= crop.x + crop.width && p.y >= crop.y && p.y <= crop.y + crop.height;
+  drag = inside && crop ? { kind: 'move', from: p, start: { ...crop } } : { kind: 'draw', from: p };
   stage.setPointerCapture(e.pointerId);
 });
 stage.addEventListener('pointermove', (e) => {
-  if (!dragFrom) return;
+  if (!drag) return;
   const p = toVideo(e);
   const { w, h } = videoSize();
-  const raw = {
-    x: Math.min(dragFrom.x, p.x),
-    y: Math.min(dragFrom.y, p.y),
-    width: Math.abs(p.x - dragFrom.x),
-    height: Math.abs(p.y - dragFrom.y),
-  };
-  crop = raw.width < 16 || raw.height < 16 ? null : evenRect(raw, w, h);
+  if (drag.kind === 'move') {
+    const s = drag.start;
+    const x = Math.round(Math.max(0, Math.min(w - s.width, s.x + p.x - drag.from.x)) / 2) * 2;
+    const y = Math.round(Math.max(0, Math.min(h - s.height, s.y + p.y - drag.from.y)) / 2) * 2;
+    crop = { ...s, x: Math.min(x, w - s.width) & ~1, y: Math.min(y, h - s.height) & ~1 };
+    showCrop();
+    return;
+  }
+  const u = ratioUnit();
+  if (u) {
+    const r = ratioRect(drag.from, p, u, w, h);
+    crop = r && r.width >= 16 && r.height >= 16 ? r : null;
+  } else {
+    const raw = {
+      x: Math.min(drag.from.x, p.x),
+      y: Math.min(drag.from.y, p.y),
+      width: Math.abs(p.x - drag.from.x),
+      height: Math.abs(p.y - drag.from.y),
+    };
+    crop = raw.width < 16 || raw.height < 16 ? null : evenRect(raw, w, h);
+  }
+  if (resSel.value) resSel.value = '';
   showCrop();
 });
 stage.addEventListener('pointerup', () => {
-  dragFrom = null;
+  drag = null;
 });
 
 // ---- 錄影 ----
