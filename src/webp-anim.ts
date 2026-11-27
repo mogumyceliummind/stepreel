@@ -11,6 +11,8 @@ export interface WebpFrame {
   height: number;
   /** 毫秒 */
   duration: number;
+  /** 依透明度疊在上一格上;否則覆蓋該區域 */
+  blend?: boolean;
 }
 
 const ascii = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0));
@@ -65,7 +67,7 @@ export function imageChunks(file: Uint8Array): { data: Uint8Array; hasAlpha: boo
 }
 
 /**
- * 組成無限循環的動態 WebP。每格不與前一格混合(覆蓋該區域),也不清除,所以只送變動的區域即可。
+ * 組成無限循環的動態 WebP。每格不清除;`blend` 的格依透明度疊上去,其他格覆蓋該區域,所以只送變動的部分即可。
  * `background` 是 0xRRGGBBAA。
  */
 export function muxAnimatedWebp(width: number, height: number, frames: WebpFrame[], background = 0xffffffff): Uint8Array<ArrayBuffer> {
@@ -81,7 +83,7 @@ export function muxAnimatedWebp(width: number, height: number, frames: WebpFrame
       ...u24(f.width - 1),
       ...u24(f.height - 1),
       ...u24(Math.max(1, Math.min(0xffffff, Math.round(f.duration)))),
-      0b10, // bit 1:不混合;bit 0:不清除
+      f.blend ? 0 : 0b10, // bit 1:不混合;bit 0:不清除
     ]);
     anmf.push(chunk('ANMF', concat([header, data])));
   }

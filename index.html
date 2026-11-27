@@ -24,8 +24,26 @@
         <button id="clear" class="secondary" disabled>清空</button>
         <span id="project-state" role="status"></span>
       </div>
+      <div class="row">
+        <label>單檔格式 <select id="single-format">
+          <option value="mp4" selected>MP4</option>
+          <option value="webp">動態 WebP</option>
+          <option value="gif">GIF</option>
+        </select></label>
+        <label id="single-anim-opts" hidden>格率 <select id="single-fps">
+          <option value="10" selected>10 fps</option>
+          <option value="15">15 fps</option>
+          <option value="30">30 fps</option>
+        </select> 尺寸 <select id="single-scale">
+          <option value="1" selected>原尺寸</option>
+          <option value="0.5">一半</option>
+        </select></label>
+        <label><input id="single-badge" type="checkbox" /> 角落燒步驟編號</label>
+        <button id="export-single" disabled>匯出單檔</button>
+        <span id="single-state" role="status"></span>
+      </div>
       <p id="draft-state" class="hint" role="status"></p>
-      <p class="hint">「播完幾次自動到下一步」填 0 表示不自動前進。也可以把 zip 直接拖到這頁。還沒匯出的步驟會暫存在這個瀏覽器,重新整理或關掉頁面後可以復原;換電腦或清除網站資料就沒了,要保存請匯出 zip。</p>
+      <p class="hint">「播完幾次自動到下一步」填 0 表示不自動前進。單檔是把所有步驟依修剪範圍接成一支,給不能放播放元件的地方用(簡報、文件);不能拖回這頁編輯。也可以把 zip 直接拖到這頁。還沒匯出的步驟會暫存在這個瀏覽器,重新整理或關掉頁面後可以復原;換電腦或清除網站資料就沒了,要保存請匯出 zip。</p>
       <ul id="notes" hidden></ul>
     </section>
 

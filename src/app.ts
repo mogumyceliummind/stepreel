@@ -4,8 +4,9 @@ import './style.css';
 import './app.css';
 import { RECORDER_TYPES, Recorder, evenRect, pickScreen, setFrameRate, type Rect } from './capture';
 import { canEncodeH264, posterAt, toPackageVideo } from './convert';
+import { SINGLE_EXT, exportSingle, type SingleFormat } from './single';
 import { DraftWriter, isQuotaError, loadDraft, peekDraft } from './draft';
-import { exportZip, importZip, newId, normTrim, zipFileName, type ImportResult, type Project, type Step } from './package';
+import { exportFileName, exportZip, importZip, newId, normTrim, zipFileName, type ImportResult, type Project, type Step } from './package';
 
 const $ = <T extends HTMLElement>(id: string) => {
   const el = document.getElementById(id);
@@ -19,6 +20,13 @@ const bgInput = $<HTMLInputElement>('background');
 const exportBtn = $<HTMLButtonElement>('export');
 const importInput = $<HTMLInputElement>('import');
 const clearBtn = $<HTMLButtonElement>('clear');
+const singleFormat = $<HTMLSelectElement>('single-format');
+const singleAnimOpts = $('single-anim-opts');
+const singleFps = $<HTMLSelectElement>('single-fps');
+const singleScale = $<HTMLSelectElement>('single-scale');
+const singleBadge = $<HTMLInputElement>('single-badge');
+const singleBtn = $<HTMLButtonElement>('export-single');
+const singleState = $('single-state');
 const projectState = $('project-state');
 const draftState = $('draft-state');
 const restoreDialog = $<HTMLDialogElement>('restore');
@@ -256,6 +264,7 @@ function render() {
   insertFirstBtn.disabled = busy;
   stepsCount.textContent = n ? `(${n} 步)` : '';
   exportBtn.disabled = busy || n === 0;
+  singleBtn.disabled = busy || n === 0;
   clearBtn.disabled = busy || n === 0;
   importInput.disabled = busy;
   updateRecButton();
@@ -772,6 +781,41 @@ exportBtn.onclick = async () => {
     projectState.textContent = `已匯出 ${a.download}(${(zip.size / 1024 / 1024).toFixed(2)} MB)`;
   } catch (e) {
     projectState.textContent = `匯出失敗:${errText(e)}`;
+  } finally {
+    busy = false;
+    render();
+  }
+};
+
+// 重新整理後瀏覽器可能還原下拉選單的值,開頁時也同步一次
+const syncSingleOpts = () => (singleAnimOpts.hidden = singleFormat.value === 'mp4');
+singleFormat.onchange = syncSingleOpts;
+syncSingleOpts();
+
+singleBtn.onclick = async () => {
+  if (busy || project.steps.length === 0) return;
+  busy = true;
+  render();
+  const format = singleFormat.value as SingleFormat;
+  singleState.textContent = '轉檔中…';
+  try {
+    const r = await exportSingle(project, {
+      format,
+      badge: singleBadge.checked,
+      fps: Number(singleFps.value),
+      animScale: Number(singleScale.value),
+      onProgress: (i, n) => (singleState.textContent = `轉檔中…第 ${i + 1} / ${n} 步`),
+    });
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(r.blob!),
+      download: exportFileName(project.title, SINGLE_EXT[format]),
+    });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    const mb = (r.blob!.size / 1024 / 1024).toFixed(2);
+    singleState.textContent = `已匯出 ${a.download}(${r.width}×${r.height},${mb} MB,${((r.ms ?? 0) / 1000).toFixed(1)} 秒)${r.note ? ' ' + r.note : ''}`;
+  } catch (e) {
+    singleState.textContent = `匯出失敗:${errText(e)}`;
   } finally {
     busy = false;
     render();

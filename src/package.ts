@@ -137,8 +137,12 @@ export async function exportZip(p: Project): Promise<Blob> {
 
 /** 檔名用的教學名稱:去掉 Windows 不接受的字元 */
 export function zipFileName(title: string): string {
+  return exportFileName(title, 'zip');
+}
+
+export function exportFileName(title: string, ext: string): string {
   const clean = title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().replace(/[. ]+$/, '');
-  return `${clean || 'stepreel'}.zip`;
+  return `${clean || 'stepreel'}.${ext}`;
 }
 
 export interface ImportResult {
