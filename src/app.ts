@@ -468,15 +468,24 @@ function fillResolutions() {
   resSel.disabled = !ratioSel.value;
 }
 
-ratioSel.onchange = fillResolutions;
+ratioSel.onchange = () => {
+  fillResolutions();
+  // 舊的框選不是這個比例:清掉,避免選了比例卻錄成別的比例
+  const u = ratioUnit();
+  if (u && crop && crop.width * u.b !== crop.height * u.a) {
+    crop = null;
+    showCrop();
+  }
+};
 $('crop-clear').onclick = () => {
+  if (recorder.active) return;
   crop = null;
   resSel.value = '';
   showCrop();
 };
 resSel.onchange = () => {
   const { w, h } = videoSize();
-  if (!resSel.value || !w) return;
+  if (!resSel.value || !w || recorder.active) return;
   const [rw, rh] = resSel.value.split('x').map(Number);
   if (rw > w || rh > h) return;
   crop = { x: Math.floor((w - rw) / 4) * 2, y: Math.floor((h - rh) / 4) * 2, width: rw, height: rh };
@@ -550,9 +559,11 @@ stage.addEventListener('pointermove', (e) => {
   if (resSel.value) resSel.value = '';
   showCrop();
 });
-stage.addEventListener('pointerup', () => {
+const endDrag = () => {
   drag = null;
-});
+};
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
 
 // ---- 錄影 ----
 
