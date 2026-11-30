@@ -141,6 +141,11 @@ export interface SampledFrame {
   dirty: Rect | null;
   /** partial 模式:每個像素是否要寫(1 = 變了);第一格或非 partial 時是 null */
   mask: Uint8Array | null;
+  /**
+   * 有損編碼後把解回來的畫面(dirty 範圍內,RGBA)寫回參照畫面:參照要是看的人實際看到的,
+   * 有損的誤差超過容差時下一格才會重寫,不會一直留著(D-0016 第 5 點)
+   */
+  settle?: (rgba: Uint8ClampedArray) => void;
 }
 
 /**
@@ -148,6 +153,19 @@ export interface SampledFrame {
  * 同一張畫面也會差幾個色階;完全比對會讓每一格都算整張變了(單檔 WebP 20 MB 的原因)。
  */
 export const DIFF_TOLERANCE = 10;
+
+/**
+ * 區塊判斷(D-0016 第 5 點):H.264 的雜訊會零星超過容差、散布整個畫面,無損編碼要逐點記下,
+ * 真實錄影每格 250 ~ 750 KB。改成以區塊為單位:區塊內超過容差的點夠多,或有一點變化很大
+ * (游標、文字),才算這塊變了;零星雜訊點不寫。
+ */
+export const DIFF_BLOCK = { size: 16, minCount: 8, strong: 48 };
+
+export interface DiffOptions {
+  tolerance?: number;
+  partial?: boolean;
+  block?: { size: number; minCount: number; strong: number } | null;
+}
 
 /**
  * 每次 tick 時讀 ctx 的畫面,和「看的人目前看到的畫面」比對後回傳(動圖共用;單檔匯出也用,src/single.ts)。
@@ -159,35 +177,60 @@ export async function* diffFrames(
   width: number,
   height: number,
   ticks: AsyncIterable<unknown>,
-  { tolerance = DIFF_TOLERANCE, partial = false }: { tolerance?: number; partial?: boolean } = {},
+  { tolerance = DIFF_TOLERANCE, partial = false, block = DIFF_BLOCK }: DiffOptions = {},
 ): AsyncGenerator<SampledFrame & { width: number; height: number }> {
   let ref: Uint8ClampedArray | null = null;
+  const B = block?.size ?? 1;
+  const bw = Math.ceil(width / B);
+  const bh = Math.ceil(height / B);
   for await (const _ of ticks) {
     const image = ctx.getImageData(0, 0, width, height);
     const cur = image.data;
     if (!ref) {
       ref = new Uint8ClampedArray(cur);
-      yield { image, dirty: { x: 0, y: 0, width, height }, mask: null, width, height };
+      const r0 = ref;
+      yield { image, dirty: { x: 0, y: 0, width, height }, mask: null, width, height, settle: (rgba) => r0.set(rgba) };
       continue;
+    }
+    // 每個像素的差(三色版最大值),以及每個區塊超過容差的點數、最大差
+    const diff = new Uint8Array(width * height);
+    const count = new Uint16Array(bw * bh);
+    const peak = new Uint8Array(bw * bh);
+    for (let y = 0, i = 0; y < height; y++) {
+      const brow = ((y / B) | 0) * bw;
+      for (let x = 0; x < width; x++, i++) {
+        const o = i * 4;
+        const d = Math.max(Math.abs(cur[o] - ref[o]), Math.abs(cur[o + 1] - ref[o + 1]), Math.abs(cur[o + 2] - ref[o + 2]));
+        if (d > tolerance) {
+          diff[i] = d;
+          const k = brow + ((x / B) | 0);
+          count[k]++;
+          if (d > peak[k]) peak[k] = d;
+        }
+      }
     }
     const mask = new Uint8Array(width * height);
     let minX = width;
     let minY = height;
     let maxX = -1;
     let maxY = -1;
-    for (let y = 0, i = 0; y < height; y++) {
-      for (let x = 0; x < width; x++, i++) {
-        const o = i * 4;
-        if (
-          Math.abs(cur[o] - ref[o]) > tolerance ||
-          Math.abs(cur[o + 1] - ref[o + 1]) > tolerance ||
-          Math.abs(cur[o + 2] - ref[o + 2]) > tolerance
-        ) {
-          mask[i] = 1;
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
+    for (let by = 0; by < bh; by++) {
+      for (let bx = 0; bx < bw; bx++) {
+        const k = by * bw + bx;
+        if (!count[k]) continue;
+        if (block && count[k] < block.minCount && peak[k] < block.strong) continue;
+        const x1 = Math.min(width, (bx + 1) * B);
+        const y1 = Math.min(height, (by + 1) * B);
+        for (let y = by * B; y < y1; y++) {
+          for (let x = bx * B; x < x1; x++) {
+            // 整塊重寫:只寫超過容差的點,新舊像素混在一起,深色底會出現斑點
+            const i = y * width + x;
+            mask[i] = 1;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
         }
       }
     }
@@ -208,7 +251,22 @@ export async function* diffFrames(
     // WebP 規定位置是偶數:往外取
     const x = minX - (minX % 2);
     const y = minY - (minY % 2);
-    yield { image, dirty: { x, y, width: maxX + 1 - x, height: maxY + 1 - y }, mask: partial ? mask : null, width, height };
+    const dirty = { x, y, width: maxX + 1 - x, height: maxY + 1 - y };
+    const r1 = ref;
+    const settle = (rgba: Uint8ClampedArray) => {
+      for (let yy = 0; yy < dirty.height; yy++) {
+        for (let xx = 0; xx < dirty.width; xx++) {
+          const i = (dirty.y + yy) * width + dirty.x + xx;
+          if (partial && !mask[i]) continue;
+          const o = i * 4;
+          const q = (yy * dirty.width + xx) * 4;
+          r1[o] = rgba[q];
+          r1[o + 1] = rgba[q + 1];
+          r1[o + 2] = rgba[q + 2];
+        }
+      }
+    };
+    yield { image, dirty, mask: partial ? mask : null, width, height, settle };
   }
 }
 
@@ -252,7 +310,8 @@ function spanMs(from: number, to: number, step: number, unit: number): number {
 
 /** 動態 WebP:每格只編碼變動的範圍(沒變的像素透明、疊在上一格上),相同的格合併成較長的一格。 */
 export function encodeWebp(blob: Blob, label: string, fps: number, scale: number, quality: number): Promise<Result> {
-  return encodeWebpFrames(sampleFrames(blob, fps, scale, true), label, fps, quality);
+  // 透明疊加只在無損時用:有損的誤差落在容差內不會被重寫,顏色會一直偏(D-0016 第 5 點)
+  return encodeWebpFrames(sampleFrames(blob, fps, scale, quality >= 1), label, fps, quality);
 }
 
 /** 動態 WebP,畫面來源由呼叫端提供(固定格率)。`background` 是 0xRRGGBBAA */
@@ -297,6 +356,15 @@ export async function encodeWebpFrames(
       partCtx.putImageData(piece, 0, 0);
       const out = await part.convertToBlob({ type: 'image/webp', quality });
       if (out.type !== 'image/webp') return { label, error: '這個瀏覽器不能編碼 WebP' };
+      if (quality < 1 && f.settle) {
+        // 解回來寫進參照畫面,有損的誤差才不會累積
+        const bmp = await createImageBitmap(out);
+        const back = new OffscreenCanvas(r.width, r.height).getContext('2d', { willReadFrequently: true });
+        if (!back) throw new Error('無法建立 2D canvas');
+        back.drawImage(bmp, 0, 0);
+        bmp.close();
+        f.settle(back.getImageData(0, 0, r.width, r.height).data);
+      }
       frames.push({ image: new Uint8Array(await out.arrayBuffer()), ...r, duration: 0, blend: !!f.mask });
       starts.push(index);
     }

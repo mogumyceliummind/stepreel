@@ -23,10 +23,11 @@ export interface SingleOptions {
 export const ANIM_MAX_FPS = 30;
 
 /**
- * 單檔動態 WebP 用無損:Chrome 的 quality 1 會改用 VP8L,顏色完全不變;有損的 4:2:0 會讓彩色細字變色,
- * 誤差又在容差內不會被重寫而一直留著。介面畫面無損反而比 0.8 有損小(D-0016 第 5 點)。
+ * 單檔動態 WebP 的畫質。無損在真實錄影(內容一直在變的介面)每格 250 ~ 750 KB,14 秒 121 MB;
+ * 有損 0.85 加「解回來寫進參照畫面」,顏色不會累積偏差,同一段 8.9 MB。0.7 反而較大:
+ * 誤差超過容差的地方下一格又要重寫(D-0016 第 5 點)。
  */
-const WEBP_QUALITY = 1;
+const WEBP_QUALITY = 0.85;
 
 const stepRange = (s: Step) => ({ start: s.trim?.start ?? 0, end: s.trim?.end ?? s.duration });
 

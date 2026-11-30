@@ -479,6 +479,7 @@ function fillResolutions() {
 
 ratioSel.onchange = () => {
   fillResolutions();
+  if (recorder.active) return; // 錄影中不改框選:畫面上的框要和實際錄的範圍一致
   // 舊的框選不是這個比例:清掉,避免選了比例卻錄成別的比例
   const u = ratioUnit();
   if (u && crop && crop.width * u.b !== crop.height * u.a) {
