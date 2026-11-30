@@ -4,8 +4,9 @@ import './style.css';
 import './app.css';
 import { RECORDER_TYPES, Recorder, evenRect, pickScreen, setFrameRate, type Rect } from './capture';
 import { canEncodeH264, posterAt, toPackageVideo } from './convert';
+import { SINGLE_EXT, exportSingle, type SingleFormat } from './single';
 import { DraftWriter, isQuotaError, loadDraft, peekDraft } from './draft';
-import { exportZip, importZip, newId, normTrim, zipFileName, type ImportResult, type Project, type Step } from './package';
+import { exportFileName, exportZip, importZip, newId, normTrim, zipFileName, type ImportResult, type Project, type Step } from './package';
 
 const $ = <T extends HTMLElement>(id: string) => {
   const el = document.getElementById(id);
@@ -19,6 +20,13 @@ const bgInput = $<HTMLInputElement>('background');
 const exportBtn = $<HTMLButtonElement>('export');
 const importInput = $<HTMLInputElement>('import');
 const clearBtn = $<HTMLButtonElement>('clear');
+const singleFormat = $<HTMLSelectElement>('single-format');
+const singleAnimOpts = $('single-anim-opts');
+const singleFps = $<HTMLSelectElement>('single-fps');
+const singleScale = $<HTMLSelectElement>('single-scale');
+const singleBadge = $<HTMLInputElement>('single-badge');
+const singleBtn = $<HTMLButtonElement>('export-single');
+const singleState = $('single-state');
 const projectState = $('project-state');
 const draftState = $('draft-state');
 const restoreDialog = $<HTMLDialogElement>('restore');
@@ -256,6 +264,7 @@ function render() {
   insertFirstBtn.disabled = busy;
   stepsCount.textContent = n ? `(${n} 步)` : '';
   exportBtn.disabled = busy || n === 0;
+  singleBtn.disabled = busy || n === 0;
   clearBtn.disabled = busy || n === 0;
   importInput.disabled = busy;
   updateRecButton();
@@ -423,6 +432,7 @@ pickBtn.onclick = async () => {
     });
     recState.textContent = '';
     showCrop();
+    fillResolutions();
     updateRecButton();
   } catch (e) {
     recState.textContent = `沒有選到畫面:${errText(e)}`;
@@ -434,33 +444,136 @@ window.addEventListener('resize', () => {
   renderTimeline();
 });
 
-let dragFrom: { x: number; y: number } | null = null;
+// ---- 框選比例(D-0017) ----
+
+const ratioSel = $<HTMLSelectElement>('ratio');
+const resSel = $<HTMLSelectElement>('res');
+/** 各比例的常用解析度(寬×高) */
+const RESOLUTIONS: Record<string, [number, number][]> = {
+  '16:9': [[1280, 720], [1920, 1080]],
+  '9:16': [[720, 1280], [1080, 1920]],
+  '1:1': [[720, 720], [1080, 1080]],
+  '3:2': [[1080, 720], [1440, 960]],
+  '2:3': [[720, 1080], [960, 1440]],
+};
+
+/** 目前比例的最小偶數單位:寬高都是它的整數倍時,比例精確且寬高都是偶數 */
+function ratioUnit(): { a: number; b: number } | null {
+  if (!ratioSel.value) return null;
+  const [a, b] = ratioSel.value.split(':').map(Number);
+  const k = a % 2 || b % 2 ? 2 : 1;
+  return { a: a * k, b: b * k };
+}
+
+function fillResolutions() {
+  const { w, h } = videoSize();
+  resSel.replaceChildren(new Option('拖拉框選', ''));
+  for (const [rw, rh] of RESOLUTIONS[ratioSel.value] ?? []) {
+    const o = new Option(`${rw}×${rh}`, `${rw}x${rh}`);
+    o.disabled = !w || rw > w || rh > h;
+    if (o.disabled && w) o.text += '(超出畫面)';
+    resSel.add(o);
+  }
+  resSel.disabled = !ratioSel.value;
+}
+
+ratioSel.onchange = () => {
+  fillResolutions();
+  if (recorder.active) return; // 錄影中不改框選:畫面上的框要和實際錄的範圍一致
+  // 舊的框選不是這個比例:清掉,避免選了比例卻錄成別的比例
+  const u = ratioUnit();
+  if (u && crop && crop.width * u.b !== crop.height * u.a) {
+    crop = null;
+    showCrop();
+  }
+};
+$('crop-clear').onclick = () => {
+  if (recorder.active) return;
+  crop = null;
+  resSel.value = '';
+  showCrop();
+};
+resSel.onchange = () => {
+  const { w, h } = videoSize();
+  if (!resSel.value || !w || recorder.active) return;
+  const [rw, rh] = resSel.value.split('x').map(Number);
+  if (rw > w || rh > h) return;
+  crop = { x: Math.floor((w - rw) / 4) * 2, y: Math.floor((h - rh) / 4) * 2, width: rw, height: rh };
+  showCrop();
+};
+
+type Drag = { kind: 'draw'; from: { x: number; y: number } } | { kind: 'move'; from: { x: number; y: number }; start: Rect };
+let drag: Drag | null = null;
 function toVideo(e: PointerEvent) {
   const r = preview.getBoundingClientRect();
   const k = videoSize().w / r.width;
   return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
 }
+
+/** 固定比例:以拖拉方向較大的一邊為準,限制在畫面內(往拖拉方向能用的空間) */
+function ratioRect(from: { x: number; y: number }, p: { x: number; y: number }, u: { a: number; b: number }, w: number, h: number): Rect | null {
+  const fx = Math.max(0, Math.min(w, from.x));
+  const fy = Math.max(0, Math.min(h, from.y));
+  const dx = p.x - fx;
+  const dy = p.y - fy;
+  const roomX = dx >= 0 ? w - fx : fx;
+  const roomY = dy >= 0 ? h - fy : fy;
+  let n = Math.max(Math.abs(dx) / u.a, Math.abs(dy) / u.b);
+  n = Math.floor(Math.min(n, roomX / u.a, roomY / u.b));
+  if (n < 1) return null;
+  const width = n * u.a;
+  const height = n * u.b;
+  // 起點對齊偶數,讓框選位置也是偶數
+  const x = dx >= 0 ? Math.ceil(fx / 2) * 2 : Math.floor((fx - width) / 2) * 2;
+  const y = dy >= 0 ? Math.ceil(fy / 2) * 2 : Math.floor((fy - height) / 2) * 2;
+  return {
+    x: Math.max(0, Math.min(w - width, x)) & ~1,
+    y: Math.max(0, Math.min(h - height, y)) & ~1,
+    width,
+    height,
+  };
+}
+
 stage.addEventListener('pointerdown', (e) => {
   if (recorder.active) return;
-  dragFrom = toVideo(e);
+  const p = toVideo(e);
+  const inside = crop && p.x >= crop.x && p.x <= crop.x + crop.width && p.y >= crop.y && p.y <= crop.y + crop.height;
+  drag = inside && crop ? { kind: 'move', from: p, start: { ...crop } } : { kind: 'draw', from: p };
   stage.setPointerCapture(e.pointerId);
 });
 stage.addEventListener('pointermove', (e) => {
-  if (!dragFrom) return;
+  if (!drag) return;
   const p = toVideo(e);
   const { w, h } = videoSize();
-  const raw = {
-    x: Math.min(dragFrom.x, p.x),
-    y: Math.min(dragFrom.y, p.y),
-    width: Math.abs(p.x - dragFrom.x),
-    height: Math.abs(p.y - dragFrom.y),
-  };
-  crop = raw.width < 16 || raw.height < 16 ? null : evenRect(raw, w, h);
+  if (drag.kind === 'move') {
+    const s = drag.start;
+    const x = Math.round(Math.max(0, Math.min(w - s.width, s.x + p.x - drag.from.x)) / 2) * 2;
+    const y = Math.round(Math.max(0, Math.min(h - s.height, s.y + p.y - drag.from.y)) / 2) * 2;
+    crop = { ...s, x: Math.min(x, w - s.width) & ~1, y: Math.min(y, h - s.height) & ~1 };
+    showCrop();
+    return;
+  }
+  const u = ratioUnit();
+  if (u) {
+    const r = ratioRect(drag.from, p, u, w, h);
+    crop = r && r.width >= 16 && r.height >= 16 ? r : null;
+  } else {
+    const raw = {
+      x: Math.min(drag.from.x, p.x),
+      y: Math.min(drag.from.y, p.y),
+      width: Math.abs(p.x - drag.from.x),
+      height: Math.abs(p.y - drag.from.y),
+    };
+    crop = raw.width < 16 || raw.height < 16 ? null : evenRect(raw, w, h);
+  }
+  if (resSel.value) resSel.value = '';
   showCrop();
 });
-stage.addEventListener('pointerup', () => {
-  dragFrom = null;
-});
+const endDrag = () => {
+  drag = null;
+};
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
 
 // ---- 錄影 ----
 
@@ -772,6 +885,41 @@ exportBtn.onclick = async () => {
     projectState.textContent = `已匯出 ${a.download}(${(zip.size / 1024 / 1024).toFixed(2)} MB)`;
   } catch (e) {
     projectState.textContent = `匯出失敗:${errText(e)}`;
+  } finally {
+    busy = false;
+    render();
+  }
+};
+
+// 重新整理後瀏覽器可能還原下拉選單的值,開頁時也同步一次
+const syncSingleOpts = () => (singleAnimOpts.hidden = singleFormat.value === 'mp4');
+singleFormat.onchange = syncSingleOpts;
+syncSingleOpts();
+
+singleBtn.onclick = async () => {
+  if (busy || project.steps.length === 0) return;
+  busy = true;
+  render();
+  const format = singleFormat.value as SingleFormat;
+  singleState.textContent = '轉檔中…';
+  try {
+    const r = await exportSingle(project, {
+      format,
+      badge: singleBadge.checked,
+      fps: Number(singleFps.value),
+      animScale: Number(singleScale.value),
+      onProgress: (i, n) => (singleState.textContent = `轉檔中…第 ${i + 1} / ${n} 步`),
+    });
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(r.blob!),
+      download: exportFileName(project.title, SINGLE_EXT[format]),
+    });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    const mb = (r.blob!.size / 1024 / 1024).toFixed(2);
+    singleState.textContent = `已匯出 ${a.download}(${r.width}×${r.height},${mb} MB,${((r.ms ?? 0) / 1000).toFixed(1)} 秒)${r.note ? ' ' + r.note : ''}`;
+  } catch (e) {
+    singleState.textContent = `匯出失敗:${errText(e)}`;
   } finally {
     busy = false;
     render();

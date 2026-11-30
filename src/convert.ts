@@ -41,11 +41,11 @@ export interface Result {
 }
 
 export type QualityName = 'medium' | 'high';
-const QUALITY: Record<QualityName, Quality> = { medium: QUALITY_MEDIUM, high: QUALITY_HIGH };
+export const QUALITY: Record<QualityName, Quality> = { medium: QUALITY_MEDIUM, high: QUALITY_HIGH };
 
-const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
+export const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
 
-async function openVideo(blob: Blob): Promise<{ input: Input; track: InputVideoTrack; start: number; end: number }> {
+export async function openVideo(blob: Blob): Promise<{ input: Input; track: InputVideoTrack; start: number; end: number }> {
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
   const track = await input.getPrimaryVideoTrack();
   if (!track) throw new Error('檔案裡沒有影像軌');
@@ -135,37 +135,143 @@ interface Rect {
   height: number;
 }
 
-interface SampledFrame {
+export interface SampledFrame {
   image: ImageData;
-  /** 和前一格不同的範圍;第一格是整個畫面;和前一格完全相同時是 null */
+  /** 和畫面現況不同的範圍;第一格是整個畫面;沒有變動時是 null */
   dirty: Rect | null;
+  /** partial 模式:每個像素是否要寫(1 = 變了);第一格或非 partial 時是 null */
+  mask: Uint8Array | null;
+  /**
+   * 有損編碼後把解回來的畫面(dirty 範圍內,RGBA)寫回參照畫面:參照要是看的人實際看到的,
+   * 有損的誤差超過容差時下一格才會重寫,不會一直留著(D-0016 第 5 點)
+   */
+  settle?: (rgba: Uint8ClampedArray) => void;
 }
 
-/** 和前一格比對,找出有變動的範圍(位置往外取偶數,給 WebP 用)。 */
-function diffRect(prev: Uint32Array, cur: Uint32Array, w: number, h: number): Rect | null {
-  let minX = w;
-  let minY = h;
-  let maxX = -1;
-  let maxY = -1;
-  for (let y = 0; y < h; y++) {
-    const row = y * w;
-    for (let x = 0; x < w; x++) {
-      if (prev[row + x] !== cur[row + x]) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+/**
+ * 判斷像素「變了」的容差(每個色版的差,0~255)。來源是有損的 H.264,解碼與縮放後
+ * 同一張畫面也會差幾個色階;完全比對會讓每一格都算整張變了(單檔 WebP 20 MB 的原因)。
+ */
+export const DIFF_TOLERANCE = 10;
+
+/**
+ * 區塊判斷(D-0016 第 5 點):H.264 的雜訊會零星超過容差、散布整個畫面,無損編碼要逐點記下,
+ * 真實錄影每格 250 ~ 750 KB。改成以區塊為單位:區塊內超過容差的點夠多,或有一點變化很大
+ * (游標、文字),才算這塊變了;零星雜訊點不寫。
+ */
+export const DIFF_BLOCK = { size: 16, minCount: 8, strong: 48 };
+
+export interface DiffOptions {
+  tolerance?: number;
+  partial?: boolean;
+  block?: { size: number; minCount: number; strong: number } | null;
+}
+
+/**
+ * 每次 tick 時讀 ctx 的畫面,和「看的人目前看到的畫面」比對後回傳(動圖共用;單檔匯出也用,src/single.ts)。
+ * partial:輸出端只寫變了的像素(WebP 透明混合),參照畫面只更新那些像素;
+ * 否則輸出端每格寫整張(GIF),有變動時參照畫面整張換掉。
+ */
+export async function* diffFrames(
+  ctx: OffscreenCanvasRenderingContext2D,
+  width: number,
+  height: number,
+  ticks: AsyncIterable<unknown>,
+  { tolerance = DIFF_TOLERANCE, partial = false, block = DIFF_BLOCK }: DiffOptions = {},
+): AsyncGenerator<SampledFrame & { width: number; height: number }> {
+  let ref: Uint8ClampedArray | null = null;
+  const B = block?.size ?? 1;
+  const bw = Math.ceil(width / B);
+  const bh = Math.ceil(height / B);
+  for await (const _ of ticks) {
+    const image = ctx.getImageData(0, 0, width, height);
+    const cur = image.data;
+    if (!ref) {
+      ref = new Uint8ClampedArray(cur);
+      const r0 = ref;
+      yield { image, dirty: { x: 0, y: 0, width, height }, mask: null, width, height, settle: (rgba) => r0.set(rgba) };
+      continue;
+    }
+    // 每個像素的差(三色版最大值),以及每個區塊超過容差的點數、最大差
+    const diff = new Uint8Array(width * height);
+    const count = new Uint16Array(bw * bh);
+    const peak = new Uint8Array(bw * bh);
+    for (let y = 0, i = 0; y < height; y++) {
+      const brow = ((y / B) | 0) * bw;
+      for (let x = 0; x < width; x++, i++) {
+        const o = i * 4;
+        const d = Math.max(Math.abs(cur[o] - ref[o]), Math.abs(cur[o + 1] - ref[o + 1]), Math.abs(cur[o + 2] - ref[o + 2]));
+        if (d > tolerance) {
+          diff[i] = d;
+          const k = brow + ((x / B) | 0);
+          count[k]++;
+          if (d > peak[k]) peak[k] = d;
+        }
       }
     }
+    const mask = new Uint8Array(width * height);
+    let minX = width;
+    let minY = height;
+    let maxX = -1;
+    let maxY = -1;
+    for (let by = 0; by < bh; by++) {
+      for (let bx = 0; bx < bw; bx++) {
+        const k = by * bw + bx;
+        if (!count[k]) continue;
+        if (block && count[k] < block.minCount && peak[k] < block.strong) continue;
+        const x1 = Math.min(width, (bx + 1) * B);
+        const y1 = Math.min(height, (by + 1) * B);
+        for (let y = by * B; y < y1; y++) {
+          for (let x = bx * B; x < x1; x++) {
+            // 整塊重寫:只寫超過容差的點,新舊像素混在一起,深色底會出現斑點
+            const i = y * width + x;
+            mask[i] = 1;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+    }
+    if (maxX < 0) {
+      yield { image, dirty: null, mask: null, width, height };
+      continue;
+    }
+    if (partial) {
+      for (let i = 0; i < mask.length; i++) {
+        if (mask[i]) {
+          const o = i * 4;
+          ref[o] = cur[o];
+          ref[o + 1] = cur[o + 1];
+          ref[o + 2] = cur[o + 2];
+        }
+      }
+    } else ref.set(cur);
+    // WebP 規定位置是偶數:往外取
+    const x = minX - (minX % 2);
+    const y = minY - (minY % 2);
+    const dirty = { x, y, width: maxX + 1 - x, height: maxY + 1 - y };
+    const r1 = ref;
+    const settle = (rgba: Uint8ClampedArray) => {
+      for (let yy = 0; yy < dirty.height; yy++) {
+        for (let xx = 0; xx < dirty.width; xx++) {
+          const i = (dirty.y + yy) * width + dirty.x + xx;
+          if (partial && !mask[i]) continue;
+          const o = i * 4;
+          const q = (yy * dirty.width + xx) * 4;
+          r1[o] = rgba[q];
+          r1[o + 1] = rgba[q + 1];
+          r1[o + 2] = rgba[q + 2];
+        }
+      }
+    };
+    yield { image, dirty, mask: partial ? mask : null, width, height, settle };
   }
-  if (maxX < 0) return null;
-  const x = minX - (minX % 2);
-  const y = minY - (minY % 2);
-  return { x, y, width: maxX + 1 - x, height: maxY + 1 - y };
 }
 
 /** 以固定格率取樣(動圖不支援不固定格率),縮放後逐格回傳。 */
-async function* sampleFrames(blob: Blob, fps: number, scale: number): AsyncGenerator<SampledFrame & { width: number; height: number }> {
+async function* sampleFrames(blob: Blob, fps: number, scale: number, partial = false): AsyncGenerator<SampledFrame & { width: number; height: number }> {
   const { input, track, start, end } = await openVideo(blob);
   try {
     const width = even(track.displayWidth * scale);
@@ -177,19 +283,17 @@ async function* sampleFrames(blob: Blob, fps: number, scale: number): AsyncGener
     for (let t = start; t < end; t += 1 / fps) times.push(t);
 
     const sink = new CanvasSink(track, { width, height, fit: 'fill', poolSize: 2 });
-    let prev: Uint32Array | null = null;
-    for await (const frame of sink.canvasesAtTimestamps(times)) {
-      if (frame) ctx.drawImage(frame.canvas, 0, 0);
-      else {
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, width, height);
+    async function* draw() {
+      for await (const frame of sink.canvasesAtTimestamps(times)) {
+        if (frame) ctx!.drawImage(frame.canvas, 0, 0);
+        else {
+          ctx!.fillStyle = '#fff';
+          ctx!.fillRect(0, 0, width, height);
+        }
+        yield;
       }
-      const image = ctx.getImageData(0, 0, width, height);
-      const cur = new Uint32Array(image.data.buffer);
-      const dirty = prev ? diffRect(prev, cur, width, height) : { x: 0, y: 0, width, height };
-      prev = cur;
-      yield { image, dirty, width, height };
     }
+    yield* diffFrames(ctx, width, height, draw(), { partial });
   } finally {
     input.dispose();
   }
@@ -204,8 +308,20 @@ function spanMs(from: number, to: number, step: number, unit: number): number {
   return Math.max(unit, (Math.round((to * step) / unit) - Math.round((from * step) / unit)) * unit);
 }
 
-/** 動態 WebP:每格只編碼變動的範圍,相同的格合併成較長的一格。 */
-export async function encodeWebp(blob: Blob, label: string, fps: number, scale: number, quality: number): Promise<Result> {
+/** 動態 WebP:每格只編碼變動的範圍(沒變的像素透明、疊在上一格上),相同的格合併成較長的一格。 */
+export function encodeWebp(blob: Blob, label: string, fps: number, scale: number, quality: number): Promise<Result> {
+  // 透明疊加只在無損時用:有損的誤差落在容差內不會被重寫,顏色會一直偏(D-0016 第 5 點)
+  return encodeWebpFrames(sampleFrames(blob, fps, scale, quality >= 1), label, fps, quality);
+}
+
+/** 動態 WebP,畫面來源由呼叫端提供(固定格率)。`background` 是 0xRRGGBBAA */
+export async function encodeWebpFrames(
+  source: AsyncIterable<SampledFrame & { width: number; height: number }>,
+  label: string,
+  fps: number,
+  quality: number,
+  background = 0xffffffff,
+): Promise<Result> {
   const t0 = performance.now();
   try {
     const step = 1000 / fps;
@@ -214,27 +330,47 @@ export async function encodeWebp(blob: Blob, label: string, fps: number, scale: 
     const starts: number[] = [];
     let sampled = 0;
     let size = { width: 0, height: 0 };
-    const full = new OffscreenCanvas(1, 1);
-    const fullCtx = full.getContext('2d', { alpha: false });
-    if (!fullCtx) throw new Error('無法建立 2D canvas');
-
-    for await (const f of sampleFrames(blob, fps, scale)) {
+    for await (const f of source) {
       size = { width: f.width, height: f.height };
       const index = sampled++;
       if (!f.dirty && frames.length > 0) continue;
       const r = f.dirty ?? { x: 0, y: 0, width: f.width, height: f.height };
       const part = new OffscreenCanvas(r.width, r.height);
-      const partCtx = part.getContext('2d', { alpha: false });
+      // 有 mask 時沒變的像素寫成透明,和上一格混合;透明區域幾乎不佔空間
+      const partCtx = part.getContext('2d', { alpha: !!f.mask });
       if (!partCtx) throw new Error('無法建立 2D canvas');
-      partCtx.putImageData(f.image, -r.x, -r.y, r.x, r.y, r.width, r.height);
+      const piece = new ImageData(r.width, r.height);
+      const src = f.image.data;
+      const dst = piece.data;
+      for (let y = 0; y < r.height; y++) {
+        for (let x = 0; x < r.width; x++) {
+          const i = (r.y + y) * f.width + r.x + x;
+          const o = (y * r.width + x) * 4;
+          if (f.mask && !f.mask[i]) continue; // 透明(全 0)
+          dst[o] = src[i * 4];
+          dst[o + 1] = src[i * 4 + 1];
+          dst[o + 2] = src[i * 4 + 2];
+          dst[o + 3] = 255;
+        }
+      }
+      partCtx.putImageData(piece, 0, 0);
       const out = await part.convertToBlob({ type: 'image/webp', quality });
       if (out.type !== 'image/webp') return { label, error: '這個瀏覽器不能編碼 WebP' };
-      frames.push({ image: new Uint8Array(await out.arrayBuffer()), ...r, duration: 0 });
+      if (quality < 1 && f.settle) {
+        // 解回來寫進參照畫面,有損的誤差才不會累積
+        const bmp = await createImageBitmap(out);
+        const back = new OffscreenCanvas(r.width, r.height).getContext('2d', { willReadFrequently: true });
+        if (!back) throw new Error('無法建立 2D canvas');
+        back.drawImage(bmp, 0, 0);
+        bmp.close();
+        f.settle(back.getImageData(0, 0, r.width, r.height).data);
+      }
+      frames.push({ image: new Uint8Array(await out.arrayBuffer()), ...r, duration: 0, blend: !!f.mask });
       starts.push(index);
     }
     if (frames.length === 0) throw new Error('沒有任何畫面');
     frames.forEach((fr, i) => (fr.duration = spanMs(starts[i], starts[i + 1] ?? sampled, step, 1)));
-    const bytes = muxAnimatedWebp(size.width, size.height, frames);
+    const bytes = muxAnimatedWebp(size.width, size.height, frames, background);
     return {
       label,
       blob: new Blob([bytes], { type: 'image/webp' }),
@@ -251,7 +387,16 @@ export async function encodeWebp(blob: Blob, label: string, fps: number, scale: 
  * GIF:每格 256 色。gifenc 不支援只寫部分範圍,所以每格都是整個畫面;
  * 相同的格合併成較長的一格。
  */
-export async function encodeGif(blob: Blob, label: string, fps: number, scale: number): Promise<Result> {
+export function encodeGif(blob: Blob, label: string, fps: number, scale: number): Promise<Result> {
+  return encodeGifFrames(sampleFrames(blob, fps, scale), label, fps);
+}
+
+/** GIF,畫面來源由呼叫端提供(固定格率)。 */
+export async function encodeGifFrames(
+  source: AsyncIterable<SampledFrame & { width: number; height: number }>,
+  label: string,
+  fps: number,
+): Promise<Result> {
   const t0 = performance.now();
   try {
     const step = 1000 / fps;
@@ -268,7 +413,7 @@ export async function encodeGif(blob: Blob, label: string, fps: number, scale: n
       written++;
     };
 
-    for await (const f of sampleFrames(blob, fps, scale)) {
+    for await (const f of source) {
       size = { width: f.width, height: f.height };
       const index = sampled++;
       if (!f.dirty && pending) continue;
