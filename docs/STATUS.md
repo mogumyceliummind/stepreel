@@ -1,6 +1,6 @@
 # STATUS — 現況
 
-最後更新:2026-12-01(Visy,GitHub Pages 部署 workflow,PR #12)
+最後更新:2026-12-01(Visy,GitHub Pages 首次部署驗收,PR #13)
 
 只記「現在的狀態」。為什麼這樣決定見 `DECISIONS.md`;過程見 git 歷史與 PR。
 **更新方式是改寫,不是往下追加。** 已驗收的項目從 §2 移除,留在 §1 的一行摘要即可。
@@ -16,7 +16,7 @@
 | 錄製頁 | 已驗收 | `main` | 首頁 `index.html`(D-0013):選畫面、框選(可鎖定比例、套用常用解析度,D-0017;Visy 2026-12-01 真實螢幕實測通過)、一步錄一段(預設 2×、60 fps,超過 H.264 上限自動 1×),步驟可重錄、刪除、排序、插入、修剪頭尾,匯出匯入 zip 套件(版本 1)。Visy 2026-11-27 用 Chrome、Edge 真實錄影實測通過。未匯出的步驟自動暫存在 IndexedDB,開頁可復原或丟棄(D-0014;真實錄影後的復原待 Visy 實測,`docs/PENDING.md` §1) |
 | 播放元件 | 已合併 | `main` | `<step-reel src=".../manifest.json">`(D-0015):單畫面循環播放、編號列、自動前進(屬性可覆寫)、依 `trim` 起訖播放;單獨打包成 `dist/step-reel.js`。試播頁 `player.html` 可選 zip 預覽並量測修剪精準度。Chromium 已驗證沒有播過頭、跳回不閃;Edge、Safari 待實測(`docs/PENDING.md` §1) |
 | 轉檔(單一 MP4、動圖) | 已合併 | `main` | 錄製頁「匯出單檔」:MP4、動態 WebP、GIF,依 trim 接成一支、可選燒編號徽章(D-0016)。Visy 的真實錄影 WebP 8.9 MB(一半尺寸 3.5 MB);和外部參考動圖比較後,Visy 2026-12-01 確認三種格式照目前做法,不加寬度上限(R-023);Edge、GIF 大小等未驗項目見 `docs/PENDING.md` §1 |
-| 部署(GitHub Pages) | 已合併 | `main` | `main` 更新時 GitHub Actions 跑 `npm run check` 並發布 `dist/`(D-0018)。正式網址 https://mogumyceliummind.github.io/stepreel/ ;要先在 repo 設定把 Pages 來源設成「GitHub Actions」,首次部署與線上實測待 Visy(`docs/PENDING.md` §1) |
+| 部署(GitHub Pages) | 已驗收 | `main` | `main` 更新時 GitHub Actions 跑 `npm run check` 並發布 `dist/`(D-0018)。正式網址 https://mogumyceliummind.github.io/stepreel/ 。2026-12-01 首次部署成功;各頁載入無錯誤、`step-reel.js` 允許跨網域;Visy 在正式網址真實錄影、匯出 zip 與單檔 WebP 都正常 |
 
 ## 2. 進行中
 
@@ -41,11 +41,11 @@
 
 ## 5. 下一步候選
 
-1. 確認 GitHub Pages 首次部署成功、線上版能錄影(`docs/PENDING.md` §1)
-2. 回寫 Visy 另一個專案原始決策的第 7 點(那個 repo 的 PR,結論見 D-0011)
-3. 播放元件在 Edge、Safari 的修剪精準度實測(`docs/PENDING.md` §1);結果不夠準時在播放元件裡處理(`docs/SCHEMA.md` §6)
-4. 確認 D-0001 ~ D-0006,或寫新決策取代
-5. M1 補測(`docs/PENDING.md` §1);Visy 2026-11-27 決定先跳過
+1. 確認 D-0001 ~ D-0006,或寫新決策取代
+2. 設定 `main` 的 ruleset(`docs/PENDING.md` Q-3)
+3. 播放元件在 Edge、Safari 的修剪精準度實測(`docs/PENDING.md` §1);Visy 2026-12-01 決定先不處理。結果不夠準時在播放元件裡處理(`docs/SCHEMA.md` §6);套件可直接放在 Pages 上試播,順便驗證 HTTP 下的 seek
+4. M1 補測(`docs/PENDING.md` §1);Visy 2026-11-27 決定先跳過
+5. 回寫 Visy 另一個專案原始決策的第 7 點(那個 repo 的 PR,結論見 D-0011);Visy 2026-12-01 決定排到最後
 
 ## 6. 已定案速查
 
