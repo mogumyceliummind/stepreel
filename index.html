@@ -15,45 +15,79 @@
       </div>
     </header>
     <div class="intro">
-      <p class="hint">框選畫面的一塊範圍,一步錄一段,匯出成播放套件(zip)。所有處理都在這個瀏覽器裡,不會上傳。匯出的 zip 就是專案檔,拖回這頁可以繼續編輯。</p>
+      <details class="help">
+        <summary>這是什麼</summary>
+        <p>框選畫面的一塊範圍,一步錄一段,匯出成播放套件(zip)。所有處理都在這個瀏覽器裡,不會上傳。匯出的 zip 就是專案檔,拖回這頁可以繼續編輯。</p>
+      </details>
       <p id="project-state" class="status" role="status"></p>
       <p id="draft-state" class="hint" role="status"></p>
       <ul id="notes" hidden></ul>
     </div>
 
-    <main class="workspace">
-      <div class="col-main">
-        <section id="record" class="panel">
-          <h2><span class="badge">1</span>錄製</h2>
-          <div class="row">
-            <button id="pick">選畫面</button>
-            <label>框選比例 <select id="ratio">
-              <option value="" selected>自訂</option>
-              <option value="16:9">16:9 寬螢幕</option>
-              <option value="9:16">9:16 垂直</option>
-              <option value="1:1">1:1 正方形</option>
-              <option value="3:2">3:2</option>
-              <option value="2:3">2:3</option>
-            </select></label>
-            <label>解析度 <select id="res" disabled><option value="">拖拉框選</option></select></label>
-            <button id="crop-clear" class="secondary small">清除框選</button>
-          </div>
+    <main class="editor-layout">
+      <aside class="side">
+        <!-- 左欄:跟著頁籤換內容(D-0021) -->
+        <div id="side-rec" class="side-pane" role="group" aria-labelledby="tab-rec">
+          <button id="pick" class="block">選畫面</button>
+          <label class="field">框選比例 <select id="ratio">
+            <option value="" selected>自訂</option>
+            <option value="16:9">16:9 寬螢幕</option>
+            <option value="9:16">9:16 垂直</option>
+            <option value="1:1">1:1 正方形</option>
+            <option value="3:2">3:2</option>
+            <option value="2:3">2:3</option>
+          </select></label>
+          <label class="field">解析度 <select id="res" disabled><option value="">拖拉框選</option></select></label>
+          <button id="crop-clear" class="secondary small block">清除框選</button>
           <details class="advanced">
             <summary>錄製設定</summary>
-            <div class="row">
-              <label>放大 <select id="scale">
-                <option value="2" selected>2×(顏色、銳利度較好)</option>
-                <option value="1">1×(檔案較小)</option>
-              </select></label>
-              <label>格率上限 <select id="fps">
-                <option value="60" selected>60 fps</option>
-                <option value="30">30 fps</option>
-              </select></label>
-            </div>
+            <label class="field">放大 <select id="scale">
+              <option value="2" selected>2×(顏色、銳利度較好)</option>
+              <option value="1">1×(檔案較小)</option>
+            </select></label>
+            <label class="field">格率上限 <select id="fps">
+              <option value="60" selected>60 fps</option>
+              <option value="30">30 fps</option>
+            </select></label>
           </details>
-          <div id="stage" hidden>
-            <video id="preview" muted playsinline></video>
-            <div id="crop-box" hidden></div>
+          <details class="help">
+            <summary>說明</summary>
+            <p>選好畫面後在預覽上拖拉框選範圍;之後各步沿用,要改就重新拖拉。不框選就錄整個畫面。選了比例,拖拉時寬高固定成該比例;選解析度會在畫面中央放一個框,在框內拖拉可移動位置。</p>
+          </details>
+        </div>
+
+        <div id="side-trim" class="side-pane" role="group" aria-labelledby="tab-trim" hidden>
+          <p id="editor-title" class="side-title">修剪</p>
+          <p id="trim-info"></p>
+          <button id="trim-reset" class="secondary block">恢復整段</button>
+          <details class="help">
+            <summary>說明</summary>
+            <p>拖兩個把手定起訖;選取把手後也可以用 ← → 微調(每次 0.1 秒)。修剪不重新編碼,只記在步驟清單裡。</p>
+          </details>
+        </div>
+
+        <div id="side-exp" class="side-pane" role="group" aria-labelledby="tab-exp" hidden>
+          <p class="side-title">套件設定</p>
+          <label class="field">播完幾次自動到下一步 <input id="loops" type="number" min="0" max="99" value="0" /></label>
+          <label class="field">四周底色 <input id="background" type="color" value="#ffffff" /></label>
+          <p class="hint">「播完幾次自動到下一步」填 0 表示不自動前進。</p>
+        </div>
+      </aside>
+
+      <div class="center">
+        <div class="tabs" role="tablist" aria-label="工作區">
+          <button id="tab-rec" class="tab" role="tab" aria-selected="true" aria-controls="pane-rec">錄製</button>
+          <button id="tab-trim" class="tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="pane-trim">修剪</button>
+          <button id="tab-exp" class="tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="pane-exp">匯出</button>
+        </div>
+
+        <section id="pane-rec" class="pane" role="tabpanel" tabindex="0" aria-labelledby="tab-rec">
+          <div class="screen">
+            <div id="stage" hidden>
+              <video id="preview" muted playsinline></video>
+              <div id="crop-box" hidden></div>
+            </div>
+            <p id="stage-empty" class="screen-empty">按左邊的「選畫面」選要錄的視窗或螢幕</p>
           </div>
           <p id="crop-info" class="hint"></p>
           <div class="rec-bar">
@@ -61,110 +95,91 @@
             <button id="cancel-mode" class="secondary" hidden>改成錄新步驟</button>
             <span id="rec-state" class="status" role="status"></span>
           </div>
-          <details class="help">
-            <summary>說明</summary>
-            <p>選好畫面後在預覽上拖拉框選範圍;之後各步沿用,要改就重新拖拉。不框選就錄整個畫面。選了比例,拖拉時寬高固定成該比例;選解析度會在畫面中央放一個框,在框內拖拉可移動位置。</p>
-          </details>
         </section>
 
-        <section id="editor" class="panel" hidden>
-          <h2 id="editor-title">修剪</h2>
-          <video id="editor-video" muted playsinline></video>
-          <div id="timeline" aria-label="修剪範圍">
-            <div id="timeline-range"></div>
-            <div class="handle" id="handle-start" role="slider" tabindex="0" aria-label="起點"></div>
-            <div class="handle" id="handle-end" role="slider" tabindex="0" aria-label="終點"></div>
+        <section id="pane-trim" class="pane" role="tabpanel" tabindex="0" aria-labelledby="tab-trim" hidden>
+          <div id="editor" hidden>
+            <div class="screen">
+              <video id="editor-video" muted playsinline></video>
+            </div>
+            <div id="timeline" aria-label="修剪範圍">
+              <div id="timeline-range"></div>
+              <div class="handle" id="handle-start" role="slider" tabindex="0" aria-label="起點"></div>
+              <div class="handle" id="handle-end" role="slider" tabindex="0" aria-label="終點"></div>
+            </div>
           </div>
-          <div class="row">
-            <span id="trim-info"></span>
-            <button id="trim-reset" class="secondary">恢復整段</button>
-          </div>
-          <details class="help">
-            <summary>說明</summary>
-            <p>拖兩個把手定起訖;選取把手後也可以用 ← → 微調(每次 0.1 秒)。修剪不重新編碼,只記在步驟清單裡。</p>
-          </details>
+          <p id="trim-empty" class="screen screen-empty">點下方步驟列的一步來修剪</p>
         </section>
-      </div>
 
-      <div class="col-side">
-        <section id="steps-sec" class="panel">
-          <h2><span class="badge">2</span>步驟 <small id="steps-count"></small></h2>
-          <div class="row"><button id="insert-first" class="secondary small" hidden>在最前面插入</button></div>
-          <ol id="steps"></ol>
-          <p id="steps-empty" class="empty">還沒有步驟。選畫面後按「錄新步驟」。</p>
-          <details class="help">
-            <summary>說明</summary>
-            <p>點一步可以修剪頭尾;拖拉或用 ↑ ↓ 排序。「插入」之後按錄影,新步驟會放在那一步後面。</p>
-          </details>
+        <section id="pane-exp" class="pane" role="tabpanel" tabindex="0" aria-labelledby="tab-exp" hidden>
+          <div class="cards">
+            <div class="card">
+              <h3>播放套件(zip)</h3>
+              <p class="hint">放到網頁上用的格式,也是專案檔。也可以把 zip 直接拖到這頁繼續編輯。</p>
+              <div class="row"><button id="export" disabled>匯出 zip</button></div>
+              <details class="help">
+                <summary>說明</summary>
+                <p>還沒匯出的步驟會暫存在這個瀏覽器,重新整理或關掉頁面後可以復原;換電腦或清除網站資料就沒了,要保存請匯出 zip。</p>
+              </details>
+            </div>
+
+            <div class="card">
+              <h3>單檔</h3>
+              <p class="hint">所有步驟依修剪範圍接成一支,給不能放播放元件的地方用(簡報、文件);不能拖回這頁編輯。</p>
+              <div class="row">
+                <label>格式 <select id="single-format">
+                  <option value="mp4" selected>MP4</option>
+                  <option value="webp">動態 WebP</option>
+                  <option value="gif">GIF</option>
+                </select></label>
+                <span id="single-anim-opts" class="row-inline" hidden>
+                  <label>格率 <select id="single-fps">
+                    <option value="10" selected>10 fps</option>
+                    <option value="15">15 fps</option>
+                    <option value="30">30 fps</option>
+                  </select></label>
+                  <label>尺寸 <select id="single-scale">
+                    <option value="1" selected>原尺寸</option>
+                    <option value="0.5">一半</option>
+                  </select></label>
+                </span>
+              </div>
+              <div class="row"><label class="check"><input id="single-badge" type="checkbox" /> 角落燒步驟編號</label></div>
+              <div class="row">
+                <button id="export-single" disabled>匯出單檔</button>
+                <span id="single-state" class="status" role="status"></span>
+              </div>
+            </div>
+
+            <div class="card wide">
+              <h3>嵌入碼</h3>
+              <p class="hint">把 zip 解壓後的資料夾放上自己的網站,填那個資料夾的網址(或其中 manifest.json 的網址),把產生的程式碼貼到網頁裡。</p>
+              <div class="row">
+                <label class="grow">套件網址 <input id="embed-url" type="url" placeholder="https://example.com/tutorials/xxx/" spellcheck="false" /></label>
+                <label>自動前進次數 <input id="embed-loops" type="number" min="0" max="99" placeholder="套件設定" /></label>
+              </div>
+              <textarea id="embed-code" rows="2" readonly spellcheck="false" aria-label="嵌入碼"></textarea>
+              <div class="row">
+                <button id="embed-copy" disabled>複製</button>
+                <span id="embed-state" class="status" role="status"></span>
+              </div>
+              <details class="help">
+                <summary>說明</summary>
+                <p>播放元件從線上版載入。「自動前進次數」留空用套件的設定,填 0 不自動前進。套件和網頁在不同網域時,放套件的主機要允許跨網域讀取(GitHub Pages 預設允許)。</p>
+              </details>
+            </div>
+          </div>
         </section>
       </div>
     </main>
 
-    <section id="project" class="panel">
-      <h2><span class="badge">3</span>匯出</h2>
-      <div class="row">
-        <label>播完幾次自動到下一步 <input id="loops" type="number" min="0" max="99" value="0" /></label>
-        <label>四周底色 <input id="background" type="color" value="#ffffff" /></label>
+    <section id="steps-sec" class="strip" aria-label="步驟">
+      <div class="strip-head">
+        <h2>步驟 <small id="steps-count"></small></h2>
+        <span class="hint">拖拉排序 · 點一步修剪 · 按 + 在那裡插入新步驟</span>
       </div>
-      <p class="hint">「播完幾次自動到下一步」填 0 表示不自動前進。</p>
-
-      <div class="cards">
-        <div class="card">
-          <h3>播放套件(zip)</h3>
-          <p class="hint">放到網頁上用的格式,也是專案檔。也可以把 zip 直接拖到這頁繼續編輯。</p>
-          <div class="row"><button id="export" disabled>匯出 zip</button></div>
-          <details class="help">
-            <summary>說明</summary>
-            <p>還沒匯出的步驟會暫存在這個瀏覽器,重新整理或關掉頁面後可以復原;換電腦或清除網站資料就沒了,要保存請匯出 zip。</p>
-          </details>
-        </div>
-
-        <div class="card">
-          <h3>單檔</h3>
-          <p class="hint">所有步驟依修剪範圍接成一支,給不能放播放元件的地方用(簡報、文件);不能拖回這頁編輯。</p>
-          <div class="row">
-            <label>格式 <select id="single-format">
-              <option value="mp4" selected>MP4</option>
-              <option value="webp">動態 WebP</option>
-              <option value="gif">GIF</option>
-            </select></label>
-            <span id="single-anim-opts" class="row-inline" hidden>
-              <label>格率 <select id="single-fps">
-                <option value="10" selected>10 fps</option>
-                <option value="15">15 fps</option>
-                <option value="30">30 fps</option>
-              </select></label>
-              <label>尺寸 <select id="single-scale">
-                <option value="1" selected>原尺寸</option>
-                <option value="0.5">一半</option>
-              </select></label>
-            </span>
-          </div>
-          <div class="row"><label class="check"><input id="single-badge" type="checkbox" /> 角落燒步驟編號</label></div>
-          <div class="row">
-            <button id="export-single" disabled>匯出單檔</button>
-            <span id="single-state" class="status" role="status"></span>
-          </div>
-        </div>
-
-        <div class="card wide">
-          <h3>嵌入碼</h3>
-          <p class="hint">把 zip 解壓後的資料夾放上自己的網站,填那個資料夾的網址(或其中 manifest.json 的網址),把產生的程式碼貼到網頁裡。</p>
-          <div class="row">
-            <label class="grow">套件網址 <input id="embed-url" type="url" placeholder="https://example.com/tutorials/xxx/" spellcheck="false" /></label>
-            <label>自動前進次數 <input id="embed-loops" type="number" min="0" max="99" placeholder="套件設定" /></label>
-          </div>
-          <textarea id="embed-code" rows="2" readonly spellcheck="false" aria-label="嵌入碼"></textarea>
-          <div class="row">
-            <button id="embed-copy" disabled>複製</button>
-            <span id="embed-state" class="status" role="status"></span>
-          </div>
-          <details class="help">
-            <summary>說明</summary>
-            <p>播放元件從線上版載入。「自動前進次數」留空用套件的設定,填 0 不自動前進。套件和網頁在不同網域時,放套件的主機要允許跨網域讀取(GitHub Pages 預設允許)。</p>
-          </details>
-        </div>
-      </div>
+      <ol id="steps"></ol>
+      <p id="steps-empty" class="empty">還沒有步驟。選畫面後按「錄新步驟」。</p>
     </section>
 
     <dialog id="restore">
