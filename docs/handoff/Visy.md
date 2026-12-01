@@ -15,7 +15,7 @@ Visy · 2026-12-01
 
 ## 停在哪裡
 
-- PR #待補(分支 `feat/pwa`):`public/manifest.webmanifest`、`public/icons/`(由 `scripts/make-icons.mjs` 產生)、`vite.pwa.ts`(建置時產生 `dist/sw.js`)、`src/pwa.ts`(註冊、新版提示、`launchQueue`)、`index.html` 加 manifest 與「有新版本」提示;D-0022;`CONVENTIONS.md` §3 與 §5(內建瀏覽器其實能驗 Service Worker,只是不能驗安裝)。
+- PR #18(分支 `feat/pwa`):`public/manifest.webmanifest`、`public/icons/`(由 `scripts/make-icons.mjs` 產生)、`vite.pwa.ts`(建置時產生 `dist/sw.js`)、`src/pwa.ts`(註冊、新版提示、`launchQueue`)、`index.html` 加 manifest 與「有新版本」提示;D-0022;`CONVENTIONS.md` §3 與 §5(內建瀏覽器其實能驗 Service Worker,只是不能驗安裝)。
 - 本機 `pages-preview` 已驗快取、離線、換版;安裝與用 App 開 zip 沒驗。
 
 ## 待辦(依順序)
