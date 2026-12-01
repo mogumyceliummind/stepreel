@@ -87,6 +87,8 @@ loopsInput.oninput = () => {
 reel.addEventListener('ready', (e) => {
   const n = (e as CustomEvent<number>).detail;
   state.textContent = `${source}:${n} 步`;
+  // 試播頁把播放器置中:元件寬度上限跟著套件原尺寸(元件本身不改,線上版不分版本,D-0020)
+  reel.style.maxWidth = reel.shadowRoot?.querySelector<HTMLElement>('.wrap')?.style.maxWidth ?? '';
 });
 reel.addEventListener('error', (e) => {
   state.textContent = (e as unknown as CustomEvent<{ message: string }>).detail.message;

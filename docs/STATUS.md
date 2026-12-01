@@ -1,6 +1,6 @@
 # STATUS — 現況
 
-最後更新:2026-12-01(Visy,錄製頁嵌入碼 D-0020,PR #15)
+最後更新:2026-12-01(Visy,錄製頁與試播頁 UI 改版 D-0021,PR #待補)
 
 只記「現在的狀態」。為什麼這樣決定見 `DECISIONS.md`;過程見 git 歷史與 PR。
 **更新方式是改寫,不是往下追加。** 已驗收的項目從 §2 移除,留在 §1 的一行摘要即可。
@@ -13,8 +13,8 @@
 |---|---|---|---|
 | 協作文件、審查員、skill | 已合併 | `main` | D-0001 ~ D-0006 Visy 2026-12-01 確認採用(編輯後 lint hook 不做,R-025);負責人與 `main` 保護見 D-0019;ruleset 已建立,2026-12-01 依設定驗證 |
 | M1 格式實測頁 | 已合併 | `main` | 選畫面、框選、錄一段(30 / 60 fps、1× / 2× 放大),同一段輸出 MP4 / WebM(VP9、AV1)/ 動態 WebP / GIF 並列大小;技術棧 D-0010。真實錄影已測整個視窗、框選、2× 三組(`docs/RESEARCH.md` §5):影片遠小於動圖,2× 錄製改善顏色與銳利度。據此定案 D-0011:套件影片用 H.264、預設 2×、60 fps |
-| 錄製頁 | 已驗收 | `main` | 首頁 `index.html`(D-0013):選畫面、框選(可鎖定比例、套用常用解析度,D-0017;Visy 2026-12-01 真實螢幕實測通過)、一步錄一段(預設 2×、60 fps,超過 H.264 上限自動 1×),步驟可重錄、刪除、排序、插入、修剪頭尾,匯出匯入 zip 套件(版本 1)。Visy 2026-11-27 用 Chrome、Edge 真實錄影實測通過。未匯出的步驟自動暫存在 IndexedDB,開頁可復原或丟棄(D-0014;真實錄影後的復原待 Visy 實測,`docs/PENDING.md` §1) |
-| 播放元件 | 已合併 | `main` | `<step-reel src=".../manifest.json">`(D-0015):單畫面循環播放、編號列、自動前進(屬性可覆寫)、依 `trim` 起訖播放;單獨打包成 `dist/step-reel.js`。試播頁 `player.html` 可選 zip 預覽並量測修剪精準度。Chromium 已驗證沒有播過頭、跳回不閃;Edge、Safari 待實測(`docs/PENDING.md` §1) |
+| 錄製頁 | 已驗收 | `main` | 首頁 `index.html`(D-0013),版面依流程排「錄製 → 步驟 → 匯出」、寬螢幕兩欄(D-0021,真實錄影下的畫面待 Visy 看,`docs/PENDING.md` §1):選畫面、框選(可鎖定比例、套用常用解析度,D-0017;Visy 2026-12-01 真實螢幕實測通過)、一步錄一段(預設 2×、60 fps,超過 H.264 上限自動 1×),步驟可重錄、刪除、排序、插入、修剪頭尾,匯出匯入 zip 套件(版本 1)。Visy 2026-11-27 用 Chrome、Edge 真實錄影實測通過。未匯出的步驟自動暫存在 IndexedDB,開頁可復原或丟棄(D-0014;真實錄影後的復原待 Visy 實測,`docs/PENDING.md` §1) |
+| 播放元件 | 已合併 | `main` | `<step-reel src=".../manifest.json">`(D-0015):單畫面循環播放、編號列、自動前進(屬性可覆寫)、依 `trim` 起訖播放;單獨打包成 `dist/step-reel.js`。試播頁 `player.html` 可選 zip 預覽並量測修剪精準度(量測收合,D-0021)。Chromium 已驗證沒有播過頭、跳回不閃;Edge、Safari 待實測(`docs/PENDING.md` §1) |
 | 轉檔(單一 MP4、動圖) | 已合併 | `main` | 錄製頁「匯出單檔」:MP4、動態 WebP、GIF,依 trim 接成一支、可選燒編號徽章(D-0016)。Visy 的真實錄影 WebP 8.9 MB(一半尺寸 3.5 MB);和外部參考動圖比較後,Visy 2026-12-01 確認三種格式照目前做法,不加寬度上限(R-023);Edge、GIF 大小等未驗項目見 `docs/PENDING.md` §1 |
 | 部署(GitHub Pages) | 已驗收 | `main` | `main` 更新時 GitHub Actions 跑 `npm run check` 並發布 `dist/`(D-0018)。正式網址 https://mogumyceliummind.github.io/stepreel/ 。2026-12-01 首次部署成功;各頁載入無錯誤、`step-reel.js` 允許跨網域;Visy 在正式網址真實錄影、匯出 zip 與單檔 WebP 都正常 |
 | 嵌入碼 | 已合併 | `main` | 錄製頁「嵌入碼」區塊(D-0020):填套件資料夾網址(記住上次填的)、可選自動前進次數,產生線上版 `step-reel.js` 加完整網址的兩行 HTML,附複製按鈕。跨 origin 載入已在本機驗證;複製按鈕與實際放在 Pages 的套件待 Visy 實測(`docs/PENDING.md` §1) |
