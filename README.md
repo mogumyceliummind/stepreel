@@ -8,11 +8,11 @@
 
 不必安裝,錄製與轉檔都在瀏覽器裡做。支援桌機的 Chrome、Edge。
 
-> 開發中。目前有錄製頁(首頁)、播放元件與試播頁(`player.html`);單一 MP4 與動圖匯出還沒做。
+線上版:https://mogumyceliummind.github.io/stepreel/ (錄製頁;試播頁在 `player.html`)。`main` 更新時自動部署。
 
 ## 播放元件
 
-把匯出的 zip 解壓後的資料夾放上網站,再放 `npm run build` 產生的 `dist/step-reel.js`:
+把匯出的 zip 解壓後的資料夾放上網站,再放播放元件 `step-reel.js`(`npm run build` 產生在 `dist/`,或從線上版 `https://mogumyceliummind.github.io/stepreel/step-reel.js` 下載;線上版隨 `main` 更新,建議複製一份到自己的網站):
 
 ```html
 <script type="module" src="step-reel.js"></script>
