@@ -1211,7 +1211,7 @@ initPwa({
   reloadBtn: $<HTMLButtonElement>('update-reload'),
   canReload: () => {
     if (busy) projectState.textContent = '錄影、轉檔或匯出中,完成後再重新載入。';
-    // 有沒匯出的步驟時,beforeunload 會再確認一次
+    // 沒匯出的步驟靠暫存復原;暫存失敗或還沒寫入時 beforeunload 會再確認一次
     return !busy;
   },
   openFile: (f) => void autosaveReady.then(() => loadZip(f)),

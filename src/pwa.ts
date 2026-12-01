@@ -33,13 +33,14 @@ export function initPwa(o: PwaOptions) {
     if (requested) location.reload();
   });
 
-  const offer = (w: ServiceWorker) => {
+  const offer = (reg: ServiceWorkerRegistration) => {
     o.updateState.hidden = false;
     o.reloadBtn.onclick = () => {
       if (!o.canReload()) return;
       requested = true;
-      // 另一個分頁已經換版時,這個 worker 已不在 waiting,直接重整就會拿到新版
-      if (w.state === 'installed') w.postMessage('skip-waiting');
+      // 看按下當時的 waiting(提示後可能又來了更新的版本);
+      // 沒有 waiting 表示另一個分頁已經換版,直接重整就會拿到新版
+      if (reg.waiting) reg.waiting.postMessage('skip-waiting');
       else location.reload();
     };
   };
@@ -48,11 +49,11 @@ export function initPwa(o: PwaOptions) {
   sw.register('sw.js', { scope: './' }).then(
     (reg) => {
       // 已經有舊版在控制頁面時,新版裝好才提示;第一次安裝不提示
-      if (reg.waiting && sw.controller) offer(reg.waiting);
+      if (reg.waiting && sw.controller) offer(reg);
       reg.addEventListener('updatefound', () => {
         const w = reg.installing;
         w?.addEventListener('statechange', () => {
-          if (w.state === 'installed' && sw.controller) offer(w);
+          if (w.state === 'installed' && sw.controller) offer(reg);
         });
       });
       // 開著不關的 App 視窗也會定期檢查新版(離線時失敗,忽略)
