@@ -15,7 +15,7 @@ Visy · 2026-12-01
 
 ## 停在哪裡
 
-- PR #16(第一版,已合併)與 PR #待補(編輯器版面,分支 `feat/ui-refresh`):`index.html`、`player.html` 重排,`src/style.css`(共用 token、按鈕層級、控制項)、`src/app.css`(頁面版面),`src/app.ts` 加頁籤切換(`showTab`)、步驟間的「+」、左右拖拉、錄影中鎖頁籤;D-0021。
+- PR #16(第一版,已合併)與 PR #17(編輯器版面,分支 `feat/ui-refresh`):`index.html`、`player.html` 重排,`src/style.css`(共用 token、按鈕層級、控制項)、`src/app.css`(頁面版面),`src/app.ts` 加頁籤切換(`showTab`)、步驟間的「+」、左右拖拉、錄影中鎖頁籤;D-0021。
 - 審查跑了兩輪(第一版、改成編輯器版面後各一次),兩輪都沒有必須修正的項目;依建議修的項目寫在 PR 描述「審查」一節。
 - 舊分支 `feat/embed-code`(PR #15 已合併)本機與遠端都還在,可刪。
 
