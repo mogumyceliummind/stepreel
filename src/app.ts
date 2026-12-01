@@ -47,8 +47,8 @@ const cropBox = $('crop-box');
 const cropInfo = $('crop-info');
 const stepsList = $<HTMLOListElement>('steps');
 const stepsEmpty = $('steps-empty');
-const insertFirstBtn = $<HTMLButtonElement>('insert-first');
 const stepsCount = $('steps-count');
+const trimEmpty = $('trim-empty');
 const editor = $('editor');
 const editorTitle = $('editor-title');
 const editorVideo = $<HTMLVideoElement>('editor-video');
@@ -60,6 +60,48 @@ const trimInfo = $('trim-info');
 const trimReset = $<HTMLButtonElement>('trim-reset');
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// ---- 頁籤(D-0021):中央「錄製/修剪/匯出」切換,左欄跟著換 ----
+
+type Tab = 'rec' | 'trim' | 'exp';
+const TABS: Tab[] = ['rec', 'trim', 'exp'];
+let tab: Tab = 'rec';
+
+function showTab(t: Tab) {
+  tab = t;
+  for (const k of TABS) {
+    const on = k === t;
+    const btn = $(`tab-${k}`);
+    btn.setAttribute('aria-selected', String(on));
+    btn.tabIndex = on ? 0 : -1;
+    $(`pane-${k}`).hidden = !on;
+    $(`side-${k}`).hidden = !on;
+  }
+  // 預覽在隱藏時量不到尺寸,切回來重畫框選
+  if (t === 'rec') requestAnimationFrame(() => showCrop());
+  if (t === 'trim') {
+    renderTimeline();
+    if (stepOf(selectedId)) void editorVideo.play().catch(() => {});
+  } else editorVideo.pause();
+}
+for (const k of TABS) {
+  const btn = $<HTMLButtonElement>(`tab-${k}`);
+  btn.onclick = () => showTab(k);
+  btn.onkeydown = (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const enabled = TABS.filter((x) => !$<HTMLButtonElement>(`tab-${x}`).disabled);
+    const i = enabled.indexOf(k);
+    const next =
+      e.key === 'Home'
+        ? enabled[0]
+        : e.key === 'End'
+          ? enabled[enabled.length - 1]
+          : enabled[(i + (e.key === 'ArrowRight' ? 1 : enabled.length - 1)) % enabled.length];
+    showTab(next);
+    $(`tab-${next}`).focus();
+  };
+}
 
 // ---- 專案狀態 ----
 
@@ -227,45 +269,71 @@ function button(label: string, title: string, onClick: () => void, disabled = fa
   return b;
 }
 
+/** 步驟之間的「+」:按了之後錄的新步驟插在這裡 */
+function insertSlot(afterId: string | null, label: string): HTMLLIElement {
+  const li = document.createElement('li');
+  li.className = 'slot';
+  const active = mode.kind === 'insert' && mode.afterId === afterId;
+  li.classList.toggle('active', active);
+  const b = button('+', label, () => setMode({ kind: 'insert', afterId }), busy);
+  b.setAttribute('aria-pressed', String(active));
+  li.append(b);
+  return li;
+}
+
 function render() {
   pruneUrls();
   stepsList.innerHTML = '';
   const n = project.steps.length;
+  if (n) stepsList.append(insertSlot(null, '在最前面插入新步驟'));
+  let total = 0;
   project.steps.forEach((s, i) => {
+    total += s.trim ? s.trim.end - s.trim.start : s.duration;
     const li = document.createElement('li');
     li.className = 'step';
     li.dataset.id = s.id;
     li.draggable = !busy;
     if (s.id === selectedId) li.classList.add('selected');
     if (mode.kind === 'rerecord' && mode.id === s.id) li.classList.add('target');
-    if (mode.kind === 'insert' && mode.afterId === s.id) li.classList.add('insert-after');
-    if (mode.kind === 'insert' && mode.afterId === null && i === 0) li.classList.add('insert-before');
 
-    const grip = Object.assign(document.createElement('span'), { className: 'grip', textContent: '⋮⋮', title: '拖拉排序' });
-    grip.setAttribute('aria-hidden', 'true');
-    const num = Object.assign(document.createElement('span'), { className: 'num', textContent: String(i + 1) });
+    const thumbBox = Object.assign(document.createElement('span'), { className: 'thumb-box' });
     const thumb = document.createElement('img');
     thumb.className = 'thumb';
     thumb.alt = '';
+    thumb.draggable = false;
     if (s.poster) thumb.src = urlFor(s.poster);
-    const info = Object.assign(document.createElement('span'), { className: 'info', textContent: stepSummary(s) });
+    const num = Object.assign(document.createElement('span'), { className: 'num', textContent: String(i + 1) });
+    thumbBox.append(thumb, num);
+    // 卡片窄:只放長度與是否修剪,完整資訊放在提示
+    const len = s.trim ? s.trim.end - s.trim.start : s.duration;
+    const info = Object.assign(document.createElement('span'), {
+      className: 'info',
+      textContent: `${fmtSec(len)}${s.trim ? ' · 已修剪' : ''} · ${s.scale}×`,
+      title: stepSummary(s),
+    });
     const actions = document.createElement('span');
     actions.className = 'actions';
     actions.append(
-      button('↑', `第 ${i + 1} 步往前移`, () => move(i, i - 1), busy || i === 0),
-      button('↓', `第 ${i + 1} 步往後移`, () => move(i, i + 1), busy || i === n - 1),
-      button('插入', `在第 ${i + 1} 步之後插入新步驟`, () => setMode({ kind: 'insert', afterId: s.id }), busy),
+      button('←', `第 ${i + 1} 步往前移`, () => move(i, i - 1), busy || i === 0),
+      button('→', `第 ${i + 1} 步往後移`, () => move(i, i + 1), busy || i === n - 1),
       button('重錄', `重錄第 ${i + 1} 步`, () => setMode({ kind: 'rerecord', id: s.id }), busy),
       button('刪除', `刪除第 ${i + 1} 步`, () => remove(s.id), busy, 'danger'),
     );
-    li.append(grip, num, thumb, info, actions);
+    li.append(thumbBox, info, actions);
     li.onclick = () => select(s.id);
-    stepsList.append(li);
+    // 鍵盤也能選步驟(進修剪頁籤的入口)
+    li.tabIndex = 0;
+    li.setAttribute('aria-label', `第 ${i + 1} 步,${stepSummary(s)}`);
+    if (s.id === selectedId) li.setAttribute('aria-current', 'true');
+    li.onkeydown = (e) => {
+      if (e.target !== li || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      select(s.id);
+    };
+    stepsList.append(li, insertSlot(s.id, `在第 ${i + 1} 步之後插入新步驟`));
   });
   stepsEmpty.hidden = n > 0;
-  insertFirstBtn.hidden = n === 0;
-  insertFirstBtn.disabled = busy;
-  stepsCount.textContent = n ? `(${n} 步)` : '';
+  stepsCount.textContent = n ? `(${n} 步 · 共 ${fmtSec(total)})` : '';
   exportBtn.disabled = busy || n === 0;
   singleBtn.disabled = busy || n === 0;
   clearBtn.disabled = busy || n === 0;
@@ -312,10 +380,20 @@ stepsList.addEventListener('dragend', () => {
   stepsList.querySelectorAll('.dragging, .drop-before, .drop-after').forEach((el) => el.classList.remove('dragging', 'drop-before', 'drop-after'));
 });
 function dropTarget(e: DragEvent): { li: HTMLLIElement; after: boolean } | null {
+  // 拖到步驟之間的「+」:當成放在前一步後面(最前面的「+」是第一步前面)
+  const slot = (e.target as HTMLElement).closest<HTMLLIElement>('li.slot');
+  if (slot) {
+    const prev = slot.previousElementSibling as HTMLLIElement | null;
+    const next = slot.nextElementSibling as HTMLLIElement | null;
+    if (prev?.matches('li.step')) return { li: prev, after: true };
+    if (next?.matches('li.step')) return { li: next, after: false };
+    return null;
+  }
   const li = (e.target as HTMLElement).closest<HTMLLIElement>('li.step');
   if (!li) return null;
   const r = li.getBoundingClientRect();
-  return { li, after: e.clientY > r.top + r.height / 2 };
+  // 步驟列是橫的:以左右半邊判斷放在前面或後面
+  return { li, after: e.clientX > r.left + r.width / 2 };
 }
 stepsList.addEventListener('dragover', (e) => {
   if (!dragId) return;
@@ -364,9 +442,10 @@ function setMode(m: Mode) {
     }
   }
   render();
+  // 插入、重錄都要回到錄製頁籤按錄影
+  if (m.kind !== 'append') showTab('rec');
 }
 cancelModeBtn.onclick = () => setMode({ kind: 'append' });
-insertFirstBtn.onclick = () => setMode({ kind: 'insert', afterId: null });
 
 function updateRecButton() {
   scaleSel.disabled = busy || mode.kind === 'rerecord';
@@ -374,6 +453,8 @@ function updateRecButton() {
   pickBtn.disabled = busy || !mimeType;
   cancelModeBtn.hidden = mode.kind === 'append' || recorder.active;
   document.body.classList.toggle('recording', recorder.active);
+  // 錄影中不切頁籤:預覽與框選要一直看得到
+  for (const k of TABS) if (k !== 'rec') $<HTMLButtonElement>(`tab-${k}`).disabled = recorder.active;
   if (recorder.active) {
     recBtn.textContent = '停止';
     recBtn.disabled = false;
@@ -695,15 +776,21 @@ function placeStep(t: { mode: Mode; crop: Rect; scale: 1 | 2 }, video: Blob, pos
 const MIN_LEN = 0.1;
 
 function select(id: string) {
-  selectedId = selectedId === id ? null : id;
+  // 錄影中只標示選取,不離開錄製頁籤
+  selectedId = id;
   render();
+  if (!recorder.active) showTab('trim');
 }
 
 let editorStepVideo: Blob | null = null;
 function renderEditor() {
   const s = stepOf(selectedId);
+  trimEmpty.hidden = !!s;
+  trimReset.hidden = !s;
   if (!s) {
     editor.hidden = true;
+    editorTitle.textContent = '修剪';
+    trimInfo.textContent = '還沒選步驟';
     editorVideo.pause();
     editorVideo.removeAttribute('src');
     editorStepVideo = null;
@@ -718,7 +805,7 @@ function renderEditor() {
     editorVideo.style.width = `${s.crop.width}px`;
     editorVideo.onerror = () => (projectState.textContent = `第 ${indexOf(s.id) + 1} 步的影片無法播放(可能不是 H.264 MP4)`);
     editorVideo.currentTime = s.trim?.start ?? 0;
-    void editorVideo.play().catch(() => {});
+    if (tab === 'trim') void editorVideo.play().catch(() => {});
   }
   renderTimeline();
 }
@@ -754,7 +841,7 @@ function renderTimeline() {
 // 編輯中的預覽只在修剪範圍內循環(這只是編輯用的預覽;播放元件的精準度另外驗證,docs/SCHEMA.md §6)
 function loopInTrim() {
   const s = stepOf(selectedId);
-  if (!s || editor.hidden || draggingHandle) return;
+  if (!s || editor.hidden || tab !== 'trim' || draggingHandle) return;
   const { start, end } = currentTrim(s);
   if (editorVideo.currentTime >= end - 0.02 || editorVideo.currentTime < start - 0.05 || editorVideo.ended) {
     editorVideo.currentTime = start;
