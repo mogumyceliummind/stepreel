@@ -15,7 +15,7 @@ Visy · 2026-12-01
 
 ## 停在哪裡
 
-- PR #待補(分支 `feat/embed-code`):嵌入碼實作(`src/embed.ts`)、README 播放元件一節、D-0019 ruleset 驗證、D-0020 與否決 R-026、R-027。
+- PR #15(分支 `feat/embed-code`):嵌入碼實作(`src/embed.ts`)、README 播放元件一節、D-0019 ruleset 驗證、D-0020 與否決 R-026、R-027。
 - 兩個審查員都沒有必須修正的項目;依審查建議放寬了資料夾名稱含點的判斷,並在 D-0020 補上網址檢查的細節(Claude 擬定)。
 
 ## 待辦(依順序)
