@@ -8,7 +8,7 @@
 |---|---|
 | repo `mogumyceliummind/stepreel` 已建立,**公開** | GitHub |
 | 成員基本權限設為 Write | Organization > Settings > Member privileges |
-| 主分支保護:必須經 PR、禁止刪除與 force push | repo > Settings > Rules > Rulesets。本 repo 是公開的,免費方案也會強制執行;見 `docs/PENDING.md` Q-3 |
+| 主分支保護:必須經 PR、禁止刪除與 force push | repo > Settings > Rules > Rulesets。本 repo 是公開的,免費方案也會強制執行;不設定審核人數(單人時自己的 PR 不能自己核准)。見 D-0019、`docs/PENDING.md` §1 |
 | PR 合併後自動刪除遠端分支 | repo > Settings > General > Pull Requests > **Automatically delete head branches** |
 
 ## 2. 新成員加入
