@@ -45,6 +45,18 @@
       <p id="draft-state" class="hint" role="status"></p>
       <p class="hint">「播完幾次自動到下一步」填 0 表示不自動前進。單檔是把所有步驟依修剪範圍接成一支,給不能放播放元件的地方用(簡報、文件);不能拖回這頁編輯。也可以把 zip 直接拖到這頁。還沒匯出的步驟會暫存在這個瀏覽器,重新整理或關掉頁面後可以復原;換電腦或清除網站資料就沒了,要保存請匯出 zip。</p>
       <ul id="notes" hidden></ul>
+
+      <h3>嵌入碼</h3>
+      <div class="row">
+        <label class="grow">套件網址 <input id="embed-url" type="url" placeholder="https://example.com/tutorials/xxx/" spellcheck="false" /></label>
+        <label>自動前進次數 <input id="embed-loops" type="number" min="0" max="99" placeholder="套件設定" /></label>
+      </div>
+      <textarea id="embed-code" rows="2" readonly spellcheck="false" aria-label="嵌入碼"></textarea>
+      <div class="row">
+        <button id="embed-copy" disabled>複製</button>
+        <span id="embed-state" role="status"></span>
+      </div>
+      <p class="hint">把 zip 解壓後的資料夾放上自己的網站,填那個資料夾的網址(或其中 manifest.json 的網址),把產生的程式碼貼到網頁裡。播放元件從線上版載入。「自動前進次數」留空用套件的設定,填 0 不自動前進。套件和網頁在不同網域時,放套件的主機要允許跨網域讀取(GitHub Pages 預設允許)。</p>
     </section>
 
     <section id="record">
