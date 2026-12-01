@@ -151,3 +151,36 @@ footer {
 #restore::backdrop {
   background: rgb(0 0 0 / 0.4);
 }
+
+#embed-code {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: 0.85em ui-monospace, Consolas, monospace;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  resize: vertical;
+}
+#embed-url {
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+label.grow {
+  flex: 1 1 20em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+#embed-loops {
+  width: 6em;
+}

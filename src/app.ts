@@ -5,6 +5,7 @@ import './app.css';
 import { RECORDER_TYPES, Recorder, evenRect, pickScreen, setFrameRate, type Rect } from './capture';
 import { canEncodeH264, posterAt, toPackageVideo } from './convert';
 import { SINGLE_EXT, exportSingle, type SingleFormat } from './single';
+import { initEmbed } from './embed';
 import { DraftWriter, isQuotaError, loadDraft, peekDraft } from './draft';
 import { exportFileName, exportZip, importZip, newId, normTrim, zipFileName, type ImportResult, type Project, type Step } from './package';
 
@@ -925,6 +926,15 @@ singleBtn.onclick = async () => {
     render();
   }
 };
+
+// 嵌入碼(D-0020):和步驟無關,沒有步驟也能產生
+initEmbed({
+  url: $<HTMLInputElement>('embed-url'),
+  loops: $<HTMLInputElement>('embed-loops'),
+  code: $<HTMLTextAreaElement>('embed-code'),
+  copy: $<HTMLButtonElement>('embed-copy'),
+  state: $('embed-state'),
+});
 
 /** 補海報、換上專案(匯入 zip 與復原暫存共用) */
 async function applyImport({ project: p, notes, needPoster }: ImportResult): Promise<Project> {

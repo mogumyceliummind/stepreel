@@ -6,11 +6,11 @@
 
 | 項目 | PR | 尚未驗證 | 等誰做什麼 |
 |---|---|---|---|
-| `main` 的 ruleset;D-0019 | #14 | ruleset 實際擋下直接推 `main` | Visy 到 repo Settings → Rules → Rulesets 新增一條給 `main`(Default branch):勾「Require a pull request before merging」(Required approvals 設 0)、「Restrict deletions」、「Block force pushes」,Enforcement 設 Active;建好後告訴 Claude,寫回 D-0019 驗證欄 |
 | M1 實測結果、2× 錄製、60 fps;D-0011 | #3、#4 | 2× 框選的大小;2× 整個視窗用 12 Mbps 是否更好;情境 B(捲動)、C(開選單);錄別的視窗時本頁在背景會不會掉格(逐段檢查);Edge | Visy 2026-11-27 決定先跳過,不擋後續任務;日後補錄時把「複製結果」與觀察貼給 Claude,結果推翻 D-0011 的理由時寫新決策 |
 | 播放元件;D-0015 | #9 | Edge、Safari(Mac、iPhone)的修剪精準度與循環閃爍;放上網站(HTTP)後的 seek;真實多步錄影的套件;手機觸控 | Visy 把一份真實錄的套件解壓到 `samples/`,用試播頁在 Edge、Safari 各播一輪,按「複製結果」貼給 Claude,並說看起來有沒有閃 |
 | 單一 MP4 與動圖匯出;D-0016 | #10 | 顏色與流暢度的目視確認;Edge;GIF 的大小;漸變動畫在容差下會不會一頓一頓 | Visy 2026-12-01 確認做法照目前定案,這幾項不擋後續任務;日後實際使用發現問題再回報 |
 | 錄製頁 IndexedDB 暫存;D-0014 | #8 | 真實螢幕錄影後重新整理再復原(Chrome、Edge);重錄後只重寫那一步;儲存空間不足的提示;大專案(數十步、2×)的寫入時間 | Visy 用 Chrome 或 Edge 錄幾步、重新整理選「復原」,確認步驟、修剪、名稱都在;有問題把畫面上的訊息貼給 Claude |
+| 錄製頁嵌入碼;D-0020 | #待補 | 複製按鈕(剪貼簿);另一個網域的頁面載入放在 GitHub Pages 的套件 | Visy 把一份套件放上 Pages(或自己的網站),在線上版錄製頁產生嵌入碼、按「複製」貼進另一個網域的頁面,確認能播;有問題把畫面上的訊息貼給 Claude |
 
 ## 2. 未決事項
 

@@ -33,4 +33,4 @@
 
 | 日期 | 方式 | 結果 |
 |---|---|---|
-| — | Visy 建立 ruleset 後,`git push origin main` 被拒 | 未驗 |
+| 2026-12-01 | `gh api` 讀 ruleset 設定(Claude 不能推 `main`,沒有實際推送;Visy 決定看設定就算驗證) | 通過:Active、目標預設分支;禁止刪除、禁止 force push、必須經 PR、審核人數 0 |

@@ -12,14 +12,18 @@
 
 ## 播放元件
 
-把匯出的 zip 解壓後的資料夾放上網站,再放播放元件 `step-reel.js`(`npm run build` 產生在 `dist/`,或從線上版 `https://mogumyceliummind.github.io/stepreel/step-reel.js` 下載;線上版隨 `main` 更新,建議複製一份到自己的網站):
+把匯出的 zip 解壓後的資料夾放上網站,在錄製頁的「嵌入碼」填那個資料夾的網址,複製產生的程式碼貼進網頁:
 
 ```html
-<script type="module" src="step-reel.js"></script>
-<step-reel src="tutorial/manifest.json"></step-reel>
+<script type="module" src="https://mogumyceliummind.github.io/stepreel/step-reel.js"></script>
+<step-reel src="https://example.com/tutorials/xxx/manifest.json"></step-reel>
 ```
 
-`advance-after-loops="2"` 可以覆寫套件的「播完幾次自動到下一步」(`0` 不自動前進)。其他屬性、事件與樣式見 `docs/decisions/D-0015-播放元件的介面與修剪播放.md`。
+播放元件從線上版載入,套件也用完整網址,貼到哪個頁面都一樣。套件和網頁在不同網域時,放套件的主機要允許跨網域讀取(GitHub Pages 預設允許)。
+
+`advance-after-loops="2"` 可以覆寫套件的「播完幾次自動到下一步」(`0` 不自動前進)。其他屬性、事件與樣式見 `docs/decisions/D-0015-播放元件的介面與修剪播放.md`;嵌入方式的決定見 `docs/decisions/D-0020-錄製頁產生嵌入碼用完整網址.md`。
+
+不能載入外部 script 的網站,可以把 `step-reel.js`(`npm run build` 產生在 `dist/`)複製到自己的網站,改用相對路徑。
 
 ## 本機執行
 
