@@ -41,9 +41,9 @@
 
 ## 5. 下一步候選
 
-1. 播放元件在 Edge、Safari 的修剪精準度實測(`docs/PENDING.md` §1);結果不夠準時在播放元件裡處理(`docs/SCHEMA.md` §6)。套件可直接放在 Pages 上試播,順便驗證 HTTP 下的 seek
-2. 確認 D-0001 ~ D-0006,或寫新決策取代
-3. 設定 `main` 的 ruleset(`docs/PENDING.md` Q-3)
+1. 確認 D-0001 ~ D-0006,或寫新決策取代
+2. 設定 `main` 的 ruleset(`docs/PENDING.md` Q-3)
+3. 播放元件在 Edge、Safari 的修剪精準度實測(`docs/PENDING.md` §1);Visy 2026-12-01 決定先不處理。結果不夠準時在播放元件裡處理(`docs/SCHEMA.md` §6);套件可直接放在 Pages 上試播,順便驗證 HTTP 下的 seek
 4. M1 補測(`docs/PENDING.md` §1);Visy 2026-11-27 決定先跳過
 5. 回寫 Visy 另一個專案原始決策的第 7 點(那個 repo 的 PR,結論見 D-0011);Visy 2026-12-01 決定排到最後
 
