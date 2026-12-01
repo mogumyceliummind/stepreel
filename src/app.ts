@@ -217,8 +217,8 @@ function stepSummary(s: Step): string {
   return parts.join(' · ');
 }
 
-function button(label: string, title: string, onClick: () => void, disabled = false): HTMLButtonElement {
-  const b = Object.assign(document.createElement('button'), { textContent: label, title, disabled, className: 'secondary small' });
+function button(label: string, title: string, onClick: () => void, disabled = false, extraClass = ''): HTMLButtonElement {
+  const b = Object.assign(document.createElement('button'), { textContent: label, title, disabled, className: `secondary small ${extraClass}`.trim() });
   b.setAttribute('aria-label', title);
   b.onclick = (e) => {
     e.stopPropagation();
@@ -241,6 +241,8 @@ function render() {
     if (mode.kind === 'insert' && mode.afterId === s.id) li.classList.add('insert-after');
     if (mode.kind === 'insert' && mode.afterId === null && i === 0) li.classList.add('insert-before');
 
+    const grip = Object.assign(document.createElement('span'), { className: 'grip', textContent: '⋮⋮', title: '拖拉排序' });
+    grip.setAttribute('aria-hidden', 'true');
     const num = Object.assign(document.createElement('span'), { className: 'num', textContent: String(i + 1) });
     const thumb = document.createElement('img');
     thumb.className = 'thumb';
@@ -254,9 +256,9 @@ function render() {
       button('↓', `第 ${i + 1} 步往後移`, () => move(i, i + 1), busy || i === n - 1),
       button('插入', `在第 ${i + 1} 步之後插入新步驟`, () => setMode({ kind: 'insert', afterId: s.id }), busy),
       button('重錄', `重錄第 ${i + 1} 步`, () => setMode({ kind: 'rerecord', id: s.id }), busy),
-      button('刪除', `刪除第 ${i + 1} 步`, () => remove(s.id), busy),
+      button('刪除', `刪除第 ${i + 1} 步`, () => remove(s.id), busy, 'danger'),
     );
-    li.append(num, thumb, info, actions);
+    li.append(grip, num, thumb, info, actions);
     li.onclick = () => select(s.id);
     stepsList.append(li);
   });
@@ -371,6 +373,7 @@ function updateRecButton() {
   fpsSel.disabled = busy;
   pickBtn.disabled = busy || !mimeType;
   cancelModeBtn.hidden = mode.kind === 'append' || recorder.active;
+  document.body.classList.toggle('recording', recorder.active);
   if (recorder.active) {
     recBtn.textContent = '停止';
     recBtn.disabled = false;
