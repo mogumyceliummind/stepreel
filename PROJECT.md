@@ -38,13 +38,13 @@ Claude 只接受該範圍負責人的拍板;其他人的意見記為「提案」
 | 錄製 | `getDisplayMedia`、`MediaRecorder` | D-0008 |
 | 建置、語言 | Vite、TypeScript,不用框架 | D-0010 |
 | 轉檔 | WebCodecs + mediabunny;GIF 用 gifenc;動態 WebP 原生編碼加自己封裝 | D-0008、D-0010 |
-| 部署 | GitHub Pages | D-0008 |
+| 部署 | GitHub Pages,GitHub Actions 建置發布 | D-0008、D-0018 |
 
 ## 6. 環境
 
 | 環境 | 網址 | 說明 |
 |---|---|---|
-| 正式 | [待確認](GitHub Pages) | 錄製頁 |
+| 正式 | https://mogumyceliummind.github.io/stepreel/ (GitHub Pages) | 錄製頁;另有 `m1.html`、`player.html`、`step-reel.js`。`main` 更新時自動部署(D-0018) |
 
 ## 7. 分期
 

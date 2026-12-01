@@ -1,6 +1,6 @@
 # STATUS — 現況
 
-最後更新:2026-12-01(Visy,框選比例實測通過、單檔匯出照目前定案)
+最後更新:2026-12-01(Visy,GitHub Pages 部署 workflow,PR #待補)
 
 只記「現在的狀態」。為什麼這樣決定見 `DECISIONS.md`;過程見 git 歷史與 PR。
 **更新方式是改寫,不是往下追加。** 已驗收的項目從 §2 移除,留在 §1 的一行摘要即可。
@@ -16,6 +16,7 @@
 | 錄製頁 | 已驗收 | `main` | 首頁 `index.html`(D-0013):選畫面、框選(可鎖定比例、套用常用解析度,D-0017;Visy 2026-12-01 真實螢幕實測通過)、一步錄一段(預設 2×、60 fps,超過 H.264 上限自動 1×),步驟可重錄、刪除、排序、插入、修剪頭尾,匯出匯入 zip 套件(版本 1)。Visy 2026-11-27 用 Chrome、Edge 真實錄影實測通過。未匯出的步驟自動暫存在 IndexedDB,開頁可復原或丟棄(D-0014;真實錄影後的復原待 Visy 實測,`docs/PENDING.md` §1) |
 | 播放元件 | 已合併 | `main` | `<step-reel src=".../manifest.json">`(D-0015):單畫面循環播放、編號列、自動前進(屬性可覆寫)、依 `trim` 起訖播放;單獨打包成 `dist/step-reel.js`。試播頁 `player.html` 可選 zip 預覽並量測修剪精準度。Chromium 已驗證沒有播過頭、跳回不閃;Edge、Safari 待實測(`docs/PENDING.md` §1) |
 | 轉檔(單一 MP4、動圖) | 已合併 | `main` | 錄製頁「匯出單檔」:MP4、動態 WebP、GIF,依 trim 接成一支、可選燒編號徽章(D-0016)。Visy 的真實錄影 WebP 8.9 MB(一半尺寸 3.5 MB);和外部參考動圖比較後,Visy 2026-12-01 確認三種格式照目前做法,不加寬度上限(R-023);Edge、GIF 大小等未驗項目見 `docs/PENDING.md` §1 |
+| 部署(GitHub Pages) | 已合併 | `main` | `main` 更新時 GitHub Actions 跑 `npm run check` 並發布 `dist/`(D-0018)。正式網址 https://mogumyceliummind.github.io/stepreel/ ;要先在 repo 設定把 Pages 來源設成「GitHub Actions」,首次部署與線上實測待 Visy(`docs/PENDING.md` §1) |
 
 ## 2. 進行中
 
@@ -40,10 +41,11 @@
 
 ## 5. 下一步候選
 
-1. 回寫 Visy 另一個專案原始決策的第 7 點(那個 repo 的 PR,結論見 D-0011)
-2. 播放元件在 Edge、Safari 的修剪精準度實測(`docs/PENDING.md` §1);結果不夠準時在播放元件裡處理(`docs/SCHEMA.md` §6)
-3. 確認 D-0001 ~ D-0006,或寫新決策取代
-4. M1 補測(`docs/PENDING.md` §1);Visy 2026-11-27 決定先跳過
+1. 確認 GitHub Pages 首次部署成功、線上版能錄影(`docs/PENDING.md` §1)
+2. 回寫 Visy 另一個專案原始決策的第 7 點(那個 repo 的 PR,結論見 D-0011)
+3. 播放元件在 Edge、Safari 的修剪精準度實測(`docs/PENDING.md` §1);結果不夠準時在播放元件裡處理(`docs/SCHEMA.md` §6)
+4. 確認 D-0001 ~ D-0006,或寫新決策取代
+5. M1 補測(`docs/PENDING.md` §1);Visy 2026-11-27 決定先跳過
 
 ## 6. 已定案速查
 
@@ -55,7 +57,7 @@
 | 影片裡的文字 | 不放;只有步驟編號 | D-0008 |
 | 輸出 | 播放套件(主要)、單一 MP4、動態 WebP + GIF | D-0008 |
 | 轉檔 | 全在瀏覽器,不用 ffmpeg、伺服器 | D-0008 |
-| 部署 | GitHub Pages | D-0008 |
+| 部署 | GitHub Pages,`main` 更新時 GitHub Actions 發布 `dist/`;正式網址 https://mogumyceliummind.github.io/stepreel/ | D-0008、D-0018 |
 | 技術棧 | Vite + TypeScript、不用框架;mediabunny、gifenc;動態 WebP 自己封裝 | D-0010 |
 | 步驟編輯 | 重錄、刪除、排序、插入、修剪頭尾 | D-0009 |
 | 保存 | 匯出的套件就是專案檔;未匯出的暫存 IndexedDB(匯出、清空、匯入後清掉,開頁問復原) | D-0009、D-0014 |
@@ -72,4 +74,5 @@
 ## 7. 操作備忘
 
 - **本機執行:** `npm install` 後 `npm run dev`,用 Chrome / Edge 開 `http://localhost:5173`(錄製頁)、`http://localhost:5173/m1.html`(M1 實測頁)、`http://localhost:5173/player.html`(試播頁);檢查用 `npm run check`
+- **線上版:** https://mogumyceliummind.github.io/stepreel/ (`main` 更新後自動部署,進度看 repo 的 Actions 頁);本機模擬子路徑用 `.claude/launch.json` 的 `pages-preview`(先 `npm run build`)
 - **試播本機資料夾:** 把套件解壓到 `samples/<名稱>/`(不進 git),開 `http://localhost:5173/player.html?src=samples/<名稱>/manifest.json`。手機或 Mac 測 Safari 時用 `npm run dev -- --host`,開電腦的區網 IP
