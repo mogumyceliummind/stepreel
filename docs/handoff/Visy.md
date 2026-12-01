@@ -15,7 +15,7 @@ Visy · 2026-12-01
 
 ## 停在哪裡
 
-- PR #待補(分支 `feat/ui-refresh`):`index.html`、`player.html` 重排,`src/style.css`(共用 token、按鈕層級、控制項)、`src/app.css`(頁面版面),`src/app.ts` 只加拖拉把手、刪除警示色、`body.recording`;D-0021。
+- PR #16(分支 `feat/ui-refresh`):`index.html`、`player.html` 重排,`src/style.css`(共用 token、按鈕層級、控制項)、`src/app.css`(頁面版面),`src/app.ts` 只加拖拉把手、刪除警示色、`body.recording`;D-0021。
 - 兩個審查員都沒有必須修正的項目;依建議把錄影按鈕底色固定成深紅(深色模式白字對比)、D-0021 補相關決策。
 - 舊分支 `feat/embed-code`(PR #15 已合併)本機與遠端都還在,可刪。
 
