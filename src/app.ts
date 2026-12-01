@@ -6,6 +6,7 @@ import { RECORDER_TYPES, Recorder, evenRect, pickScreen, setFrameRate, type Rect
 import { canEncodeH264, posterAt, toPackageVideo } from './convert';
 import { SINGLE_EXT, exportSingle, type SingleFormat } from './single';
 import { initEmbed } from './embed';
+import { initPwa } from './pwa';
 import { DraftWriter, isQuotaError, loadDraft, peekDraft } from './draft';
 import { exportFileName, exportZip, importZip, newId, normTrim, zipFileName, type ImportResult, type Project, type Step } from './package';
 
@@ -1202,4 +1203,16 @@ async function startAutosave() {
 }
 
 render();
-void startAutosave();
+const autosaveReady = startAutosave().catch(() => {});
+
+// PWA(D-0022):新版提示;用 App 開啟 zip 時,等復原暫存的對話框處理完再匯入
+initPwa({
+  updateState: $('update-state'),
+  reloadBtn: $<HTMLButtonElement>('update-reload'),
+  canReload: () => {
+    if (busy) projectState.textContent = '錄影、轉檔或匯出中,完成後再重新載入。';
+    // 有沒匯出的步驟時,beforeunload 會再確認一次
+    return !busy;
+  },
+  openFile: (f) => void autosaveReady.then(() => loadZip(f)),
+});

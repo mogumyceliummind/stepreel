@@ -1,6 +1,6 @@
 # STATUS — 現況
 
-最後更新:2026-12-01(Visy,錄製頁編輯器版面 D-0021,PR #17)
+最後更新:2026-12-01(Visy,錄製頁可安裝成 PWA D-0022,PR #待補)
 
 只記「現在的狀態」。為什麼這樣決定見 `DECISIONS.md`;過程見 git 歷史與 PR。
 **更新方式是改寫,不是往下追加。** 已驗收的項目從 §2 移除,留在 §1 的一行摘要即可。
@@ -17,6 +17,7 @@
 | 播放元件 | 已合併 | `main` | `<step-reel src=".../manifest.json">`(D-0015):單畫面循環播放、編號列、自動前進(屬性可覆寫)、依 `trim` 起訖播放;單獨打包成 `dist/step-reel.js`。試播頁 `player.html` 可選 zip 預覽並量測修剪精準度(量測收合,D-0021)。Chromium 已驗證沒有播過頭、跳回不閃;Edge、Safari 待實測(`docs/PENDING.md` §1) |
 | 轉檔(單一 MP4、動圖) | 已合併 | `main` | 錄製頁「匯出單檔」:MP4、動態 WebP、GIF,依 trim 接成一支、可選燒編號徽章(D-0016)。Visy 的真實錄影 WebP 8.9 MB(一半尺寸 3.5 MB);和外部參考動圖比較後,Visy 2026-12-01 確認三種格式照目前做法,不加寬度上限(R-023);Edge、GIF 大小等未驗項目見 `docs/PENDING.md` §1 |
 | 部署(GitHub Pages) | 已驗收 | `main` | `main` 更新時 GitHub Actions 跑 `npm run check` 並發布 `dist/`(D-0018)。正式網址 https://mogumyceliummind.github.io/stepreel/ 。2026-12-01 首次部署成功;各頁載入無錯誤、`step-reel.js` 允許跨網域;Visy 在正式網址真實錄影、匯出 zip 與單檔 WebP 都正常 |
+| PWA(錄製頁可安裝) | 已合併 | `main` | 錄製頁有 manifest 與自寫的 Service Worker(D-0022):Chrome / Edge 可安裝到桌面、離線可用、新版上線後提示「重新載入」才換;`step-reel.js` 與其他頁不進快取;註冊 `.zip` 檔案關聯;幾何圖示。本機 `pages-preview` 已驗快取、離線、換版;安裝與用 App 開 zip 待 Visy 實測(`docs/PENDING.md` §1) |
 | 嵌入碼 | 已合併 | `main` | 錄製頁「嵌入碼」區塊(D-0020):填套件資料夾網址(記住上次填的)、可選自動前進次數,產生線上版 `step-reel.js` 加完整網址的兩行 HTML,附複製按鈕。跨 origin 載入已在本機驗證;複製按鈕與實際放在 Pages 的套件待 Visy 實測(`docs/PENDING.md` §1) |
 
 ## 2. 進行中
@@ -71,9 +72,10 @@
 | 播放元件 | `<step-reel src advance-after-loops>`;最後一步不繞回;單獨打包 `dist/step-reel.js` | D-0015 |
 | 嵌入 | 錄製頁產生嵌入碼;`step-reel.js` 與套件用完整網址;不做 iframe;套件不進本 repo | D-0020 |
 | 錄製頁版面 | 編輯器式:左欄跟著頁籤換的設定、中央「錄製/修剪/匯出」頁籤、底部橫向步驟列;錄製與修剪不並列 | D-0021 |
+| PWA | 只有錄製頁可安裝;SW 自己寫(`vite.pwa.ts` 產生 `sw.js`)、離線可用、按「重新載入」才換版;`step-reel.js` 不快取;`.zip` 檔案關聯 | D-0022 |
 
 ## 7. 操作備忘
 
 - **本機執行:** `npm install` 後 `npm run dev`,用 Chrome / Edge 開 `http://localhost:5173`(錄製頁)、`http://localhost:5173/m1.html`(M1 實測頁)、`http://localhost:5173/player.html`(試播頁);檢查用 `npm run check`
-- **線上版:** https://mogumyceliummind.github.io/stepreel/ (`main` 更新後自動部署,進度看 repo 的 Actions 頁);本機模擬子路徑用 `.claude/launch.json` 的 `pages-preview`(先 `npm run build`)
+- **線上版:** https://mogumyceliummind.github.io/stepreel/ (`main` 更新後自動部署,進度看 repo 的 Actions 頁);本機模擬子路徑用 `.claude/launch.json` 的 `pages-preview`(先 `npm run build`;會註冊 Service Worker,測完要清,見 `CONVENTIONS.md` §3)
 - **試播本機資料夾:** 把套件解壓到 `samples/<名稱>/`(不進 git),開 `http://localhost:5173/player.html?src=samples/<名稱>/manifest.json`。手機或 Mac 測 Safari 時用 `npm run dev -- --host`,開電腦的區網 IP
