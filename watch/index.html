@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#16161a" />
+    <title>stepreel 播放器</title>
+    <link rel="manifest" href="/watch/manifest.webmanifest" />
+    <link rel="icon" href="/watch/icon-192.png" />
+    <link rel="stylesheet" href="/src/watch.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <video id="video" playsinline preload="auto"></video>
+      <div id="empty">
+        <p>把影片拖進來,或</p>
+        <button id="open-big" class="primary">開啟影片</button>
+      </div>
+      <p id="notice" role="status" hidden></p>
+    </main>
+    <footer id="bar">
+      <div class="seek">
+        <span id="now">0:00</span>
+        <input id="seek" type="range" min="0" max="0" step="any" value="0" aria-label="播放位置" disabled />
+        <span id="total">0:00</span>
+      </div>
+      <div class="buttons">
+        <button id="play" class="primary" title="空白鍵">播放</button>
+        <span class="group">
+          <button id="back" title="上一格(,)">‹ 上一格</button>
+          <button id="next" title="下一格(.)">下一格 ›</button>
+        </span>
+        <span class="group">
+          <button id="left" title="向左轉([)">左轉</button>
+          <button id="right" title="向右轉(])">右轉</button>
+        </span>
+        <span class="group">
+          <button id="save" title="存成 PNG(S)">存圖</button>
+          <button id="copy" title="複製畫面(C)">複製</button>
+        </span>
+        <span id="info"></span>
+        <label>速度
+          <select id="rate">
+            <option>0.25</option><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option>
+          </select>
+        </label>
+        <label>音量 <input id="volume" type="range" min="0" max="1" step="0.05" value="1" /></label>
+        <button id="full" title="F">全螢幕</button>
+        <button id="open">開啟</button>
+      </div>
+    </footer>
+    <input id="file" type="file" accept="video/*,.mkv,.avi,.wmv" hidden />
+    <script type="module" src="/src/watch.ts"></script>
+  </body>
+</html>

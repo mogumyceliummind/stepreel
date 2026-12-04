@@ -25,6 +25,7 @@ Claude 只接受該範圍負責人的拍板;其他人的意見記為「提案」
 | 錄製頁 | [待確認] | 選畫面、框選、一步錄一段、編輯步驟、匯出 |
 | 轉檔 | [待確認] | 瀏覽器內:接成 MP4、動態 WebP、GIF |
 | 播放元件 | [待確認] | 讀步驟清單,放進任何網頁播放 |
+| 影片播放器 | `watch/` | 播放本機影片,旋轉、逐格、截圖(D-0023) |
 | 步驟清單格式 | `docs/SCHEMA.md` | 三個元件共用 |
 
 ## 4. 架構
@@ -44,7 +45,7 @@ Claude 只接受該範圍負責人的拍板;其他人的意見記為「提案」
 
 | 環境 | 網址 | 說明 |
 |---|---|---|
-| 正式 | https://mogumyceliummind.github.io/stepreel/ (GitHub Pages) | 錄製頁;另有 `m1.html`、`player.html`、`step-reel.js`。`main` 更新時自動部署(D-0018) |
+| 正式 | https://mogumyceliummind.github.io/stepreel/ (GitHub Pages) | 錄製頁;另有 `m1.html`、`player.html`、`watch/`、`step-reel.js`。`main` 更新時自動部署(D-0018) |
 
 ## 7. 分期
 

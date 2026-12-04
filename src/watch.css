@@ -1,0 +1,40 @@
+/* 影片播放器(watch/),獨立的深色版面 */
+:root { color-scheme: dark; --bg: #16161a; --line: #3a3a44; --accent: #5b8def; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; height: 100dvh; display: flex; flex-direction: column;
+  background: var(--bg); color: #e8e8ee; font: 14px/1.4 system-ui, 'Noto Sans TC', sans-serif;
+}
+#stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; container-type: size; }
+#stage.drop { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* 轉 90、270 度時寬高互換,object-fit 就會配合畫面縮放 */
+video {
+  position: absolute; left: 50%; top: 50%; width: 100cqw; height: 100cqh; object-fit: contain;
+  transform: translate(-50%, -50%) rotate(var(--angle, 0deg));
+}
+video.side { width: 100cqh; height: 100cqw; }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
+#notice {
+  position: absolute; left: 50%; top: 16px; transform: translateX(-50%); max-width: 90%; margin: 0;
+  padding: 8px 14px; border-radius: 8px; background: rgb(30 30 36 / 0.92);
+}
+#bar { padding: 8px 12px 10px; border-top: 1px solid var(--line); }
+.seek { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.seek input { flex: 1; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
+.group { display: inline-flex; gap: 4px; }
+#info { flex: 1; color: #a0a0ac; font-size: 12px; }
+label { display: inline-flex; align-items: center; gap: 6px; }
+#volume { width: 80px; }
+input[type='range'] { accent-color: var(--accent); }
+button, select {
+  font: inherit; color: inherit; padding: 5px 11px; cursor: pointer;
+  background: #26262d; border: 1px solid var(--line); border-radius: 6px;
+}
+button:hover { background: #32323b; }
+button.primary { background: #3567cf; border-color: #3567cf; }
+button:disabled { opacity: 0.4; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:fullscreen.idle { cursor: none; }
+:fullscreen.idle #bar { display: none; }
