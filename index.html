@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>stepreel</title>
+    <!-- 可安裝成 PWA(D-0022);只有錄製頁有 manifest -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon-192.png" />
+    <meta name="theme-color" content="#f4f4f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121216" media="(prefers-color-scheme: dark)" />
   </head>
   <body class="app">
     <header class="topbar">
@@ -19,6 +24,9 @@
         <summary>這是什麼</summary>
         <p>框選畫面的一塊範圍,一步錄一段,匯出成播放套件(zip)。所有處理都在這個瀏覽器裡,不會上傳。匯出的 zip 就是專案檔,拖回這頁可以繼續編輯。</p>
       </details>
+      <p id="update-state" class="status" role="status" hidden>
+        有新版本。<button id="update-reload" type="button" class="secondary">重新載入</button>
+      </p>
       <p id="project-state" class="status" role="status"></p>
       <p id="draft-state" class="hint" role="status"></p>
       <ul id="notes" hidden></ul>

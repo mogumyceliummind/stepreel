@@ -25,6 +25,11 @@
 
 | 規則 | 為什麼 | 來源 |
 |---|---|---|
+| Service Worker 的快取清單由建置算出(`vite.pwa.ts`),不手寫;錄製頁新增模組或改成動態載入會自動算進去 | 檔名有雜湊,手寫清單每次建置都會錯 | D-0022 |
+| `step-reel.js` 與試播頁、M1 頁不進 Service Worker 的快取;Service Worker 只攔清單內的請求 | `step-reel.js` 是給別人嵌入的線上版,快取會擋住更新(D-0020) | D-0022 |
+| 快取名稱一律 `stepreel-` 開頭,清舊版只刪這個前綴 | `mogumyceliummind.github.io` 底下其他專案共用同一個 origin 的快取 | D-0022 |
+| 換 PWA 圖示:改 `scripts/make-icons.mjs` 後 `node scripts/make-icons.mjs`,或直接換 `public/icons/` 的檔案(檔名不變) | manifest 引用固定檔名 | D-0022 |
+| 本機測 PWA 用 `pages-preview`(先 `npm run build`);測完在頁面的開發者工具取消註冊 Service Worker、清掉 `stepreel-` 快取,否則下次在同一個 port 開的是快取的舊版 | 開發伺服器不註冊 SW;`localhost:4173` 上的 SW 會一直留著 | D-0022 |
 
 ## 4. 介面
 
@@ -89,9 +94,9 @@
 - **之後:** 量時間、格率、播放前先用 `tabs_context` 確認窗格是顯示的,隱藏時請使用者打開;播放元件本身也加了 `timeupdate` 的備援(D-0015 第 4 點),背景分頁不會卡住。
 - **來源:** 播放元件實作時發現(D-0015)
 
-### 內建瀏覽器不能驗證 Service Worker
+### 內建瀏覽器能驗 Service Worker,不能驗安裝
 
-- **現象:** 在 Claude 桌面版的內建瀏覽器開正式建置,Service Worker 註冊失敗。
-- **根因:** 內建瀏覽器的限制。
-- **之後:** 離線行為用 Playwright、一般瀏覽器或真實手機驗證。
-- **來源:** 工作流範本(只在做 PWA 時適用)
+- **現象:** 範本原本寫「內建瀏覽器註冊 Service Worker 會失敗」;做 D-0022 時在內建瀏覽器開 `pages-preview`(`localhost`),註冊、快取、停掉伺服器後離線載入、換版提示都正常。
+- **根因:** 範本的情況未查明(可能是非 `localhost` 的 http 網址,或舊版的桌面 App)。安裝到桌面、App 視窗、`file_handlers` 開檔需要真實瀏覽器的安裝流程,內建瀏覽器做不到。
+- **之後:** 快取、離線、換版可以在內建瀏覽器用 `pages-preview` 驗;安裝、App 視窗、用 App 開啟檔案在真實 Chrome / Edge 驗。
+- **來源:** 工作流範本;D-0022 實作時更正
