@@ -20,7 +20,8 @@ const MIN_SECONDS = 0.1;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const panel = $('clips');
 const list = $('clip-list');
-const pendingText = $('clip-pending');
+const pendingBox = $('clip-pending');
+const markBtn = $('clip-mark');
 const title = $<HTMLInputElement>('clip-title');
 const exportBtn = $<HTMLButtonElement>('clip-export');
 const progress = $<HTMLProgressElement>('clip-progress');
@@ -53,8 +54,10 @@ function button(text: string, label: string, fn: () => void): HTMLButtonElement 
 
 function render() {
   panel.hidden = !clips.length && !pending;
-  pendingText.hidden = !pending;
-  if (pending) pendingText.textContent = `起點 ${clock(pending.time)},到結尾時按「終點」`;
+  pendingBox.hidden = !pending;
+  if (pending) pendingBox.querySelector('span')!.textContent = `從 ${clock(pending.time)} 開始`;
+  markBtn.textContent = pending ? '結束片段' : '開始片段';
+  markBtn.classList.toggle('marking', !!pending);
   // 重畫會丟掉鍵盤焦點:還給同一個位置的片段。用滑鼠點的沒有焦點,空白鍵仍是播放/暫停
   const focused = [...list.children].findIndex((li) => li.contains(document.activeElement));
   list.replaceChildren(
@@ -103,18 +106,15 @@ function edit(c: Clip, side: 'start' | 'end') {
   changed();
 }
 
-export function markStart() {
-  const now = player.current();
-  if (!now) return;
-  pending = { file: now.file, time: now.time };
-  render();
-}
-
-export async function markEnd() {
+/** 第一次按標起點,再按一次標終點 */
+export async function mark() {
   const now = player.current();
   if (!now) return;
   const from = pending;
-  if (!from) return player.say('先在片段開頭按「起點」');
+  if (!from) {
+    pending = { file: now.file, time: now.time };
+    return render();
+  }
   if (now.time - from.time < MIN_SECONDS) return player.say('終點要在起點之後');
   const ok = await player.canConvert();
   if (pending !== from) return; // 等待時換了影片或重新標了起點
@@ -125,7 +125,7 @@ export async function markEnd() {
   changed();
 }
 
-/** 換影片時,還沒標終點的起點作廢;標好的片段留著 */
+/** 還沒標終點的起點作廢(取消、換影片);標好的片段留著 */
 export function dropPending() {
   pending = null;
   render();
@@ -182,6 +182,8 @@ async function run() {
 
 export function initClips(p: Player) {
   player = p;
+  markBtn.addEventListener('click', () => void mark());
+  $('clip-drop').addEventListener('click', dropPending);
   exportBtn.addEventListener('click', () => void run());
   cancelBtn.addEventListener('click', () => job?.abort());
   title.addEventListener('input', () => revision++);

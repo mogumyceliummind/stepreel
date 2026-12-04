@@ -1,5 +1,5 @@
 // 影片播放器:開啟本機影片,旋轉、逐格、存下畫面。安裝後可在系統設為影片的預設程式(file_handlers)。
-import { dropPending, initClips, markEnd, markStart, type Clip } from './clips';
+import { dropPending, initClips, mark, type Clip } from './clips';
 import { framePng, frameSize, snapFps, stamp, stepTime } from './frames';
 import { endLasso, lassoActive, lassoRegion, startLasso } from './lasso';
 
@@ -14,7 +14,7 @@ const seek = $<HTMLInputElement>('seek');
 const volume = $<HTMLInputElement>('volume');
 const picker = $<HTMLInputElement>('file');
 const notice = $('notice');
-const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'lasso-on', 'copy', 'clip-start', 'clip-end'].map((id) => $<HTMLButtonElement>(id));
+const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'lasso-on', 'copy', 'clip-mark'].map((id) => $<HTMLButtonElement>(id));
 
 const DEFAULT_FPS = 30;
 const MULT_KEY = 'stepreel-watch-step';
@@ -279,8 +279,6 @@ for (const b of mults) {
     }
   });
 }
-on('clip-start', markStart);
-on('clip-end', () => void markEnd());
 on('full', fullscreen);
 on('open', () => picker.click());
 on('open-big', () => picker.click());
@@ -307,9 +305,9 @@ const KEYS: Record<string, () => void> = {
   s: () => void save(),
   c: () => void copy(),
   a: lasso,
-  i: markStart,
-  o: () => void markEnd(),
-  escape: endLasso,
+  i: () => void mark(),
+  // 圈選中先取消圈選,再按一次才取消片段
+  escape: () => (lassoActive() ? endLasso() : dropPending()),
   f: fullscreen,
   m: () => (video.muted = !video.muted),
   arrowleft: () => ready() && jump(video.currentTime - 5),
