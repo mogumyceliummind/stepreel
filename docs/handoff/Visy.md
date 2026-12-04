@@ -15,7 +15,7 @@ Visy · 2026-12-04
 
 ## 停在哪裡
 
-- PR #待補(分支 `feat/video-player`):`watch/index.html`、`src/watch.ts`、`src/watch.css`、`src/frames.ts`、`public/watch/`。
+- PR #19(分支 `feat/video-player`):`watch/index.html`、`src/watch.ts`、`src/watch.css`、`src/frames.ts`、`public/watch/`。
 - 合成影片已驗播放、逐格、旋轉、存圖;安裝與真實影片沒驗。
 
 ## 待辦(依順序)
