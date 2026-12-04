@@ -1,4 +1,5 @@
 // 影片播放器:開啟本機影片,旋轉、逐格、存下畫面。安裝後可在系統設為影片的預設程式(file_handlers)。
+import { dropPending, initClips, markEnd, markStart, type Clip } from './clips';
 import { framePng, frameSize, snapFps, stamp, stepTime } from './frames';
 import { endLasso, lassoActive, lassoRegion, startLasso } from './lasso';
 
@@ -13,7 +14,7 @@ const seek = $<HTMLInputElement>('seek');
 const volume = $<HTMLInputElement>('volume');
 const picker = $<HTMLInputElement>('file');
 const notice = $('notice');
-const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'lasso-on', 'copy'].map((id) => $<HTMLButtonElement>(id));
+const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'lasso-on', 'copy', 'clip-start', 'clip-end'].map((id) => $<HTMLButtonElement>(id));
 
 const DEFAULT_FPS = 30;
 const MULT_KEY = 'stepreel-watch-step';
@@ -22,11 +23,17 @@ const mults = [...document.querySelectorAll<HTMLButtonElement>('#mult button')];
 let mult = 1;
 let file: File | null = null;
 let url = '';
-let angle = 0;
+let angle: Clip['angle'] = 0;
 let fps = DEFAULT_FPS;
 /** 影像軌結束的時間;音軌常常比較長,逐格超過這裡會出現錯的畫面 */
 let videoEnd = Infinity;
 let noticeTimer = 0;
+/** 目前這支影片能不能轉檔 */
+let convertible: Promise<boolean> = Promise.resolve(false);
+/** 影片載入後要做的事;沒有就從頭播 */
+let afterLoad: (() => void) | null = null;
+/** 試播中的片段;播到終點就停 */
+let previewing: Clip | null = null;
 
 const ready = () => video.readyState >= 2 && video.videoWidth > 0;
 
@@ -57,14 +64,20 @@ function syncDuration() {
 }
 
 function rotate(dir: -1 | 1 | 0) {
+  setAngle((dir ? (angle + dir * 90 + 360) % 360 : 0) as Clip['angle']);
+}
+
+function setAngle(a: Clip['angle']) {
   endLasso();
-  angle = dir ? (angle + dir * 90 + 360) % 360 : 0;
+  angle = a;
   video.style.setProperty('--angle', `${angle}deg`);
   video.classList.toggle('side', angle % 180 !== 0);
 }
 
 function open(f: File) {
   file = f;
+  previewing = afterLoad = null;
+  dropPending();
   if (url) URL.revokeObjectURL(url);
   url = URL.createObjectURL(f);
   notice.hidden = true;
@@ -77,11 +90,11 @@ function open(f: File) {
   needsVideo.forEach((b) => (b.disabled = true));
   video.src = url;
   video.playbackRate = Number($<HTMLSelectElement>('rate').value);
-  void inspect(f);
+  convertible = inspect(f);
 }
 
-/** 讀格率,並在音軌不能播時提示(瀏覽器會直接靜音,不會報錯) */
-async function inspect(f: File) {
+/** 讀格率,並在音軌不能播時提示(瀏覽器會直接靜音,不會報錯)。回傳畫面能不能轉檔 */
+async function inspect(f: File): Promise<boolean> {
   const { ALL_FORMATS, BlobSource, Input } = await import('mediabunny');
   const input = new Input({ source: new BlobSource(f), formats: ALL_FORMATS });
   try {
@@ -90,7 +103,8 @@ async function inspect(f: File) {
     const rate = track ? (await track.computePacketStats(200)).averagePacketRate : 0;
     const end = track ? await track.computeDuration() : 0;
     const silent = audio !== null && !(await audio.canDecode());
-    if (f !== file) return;
+    const ok = track !== null && (await track.canDecode());
+    if (f !== file) return ok;
     if (rate > 0) fps = snapFps(rate);
     if (end > 0) videoEnd = end;
     $('info').textContent = [
@@ -100,8 +114,10 @@ async function inspect(f: File) {
       audio && (audio.codec ?? '未知音訊'),
     ].filter(Boolean).join(' · ');
     if (silent && !video.error) say(`這個瀏覽器可能不能播這支影片的聲音(${audio.codec ?? '未知格式'})`, 6000);
+    return ok;
   } catch {
     // 讀不懂的容器:能不能播由 <video> 決定,格率用預設值
+    return false;
   } finally {
     input.dispose();
   }
@@ -117,6 +133,38 @@ function step(dir: -1 | 1) {
   if (!ready()) return;
   video.pause();
   video.currentTime = stepTime(video.currentTime, fps, dir * mult, Math.min(video.duration, videoEnd));
+}
+
+/** 試播一個片段;是另一支影片的就先開那一支 */
+function preview(c: Clip) {
+  const start = () => {
+    setAngle(c.angle);
+    video.currentTime = c.start;
+    previewing = c;
+    void video.play().catch(() => {});
+    requestAnimationFrame(watchEnd);
+  };
+  if (c.file === file && ready()) return start();
+  open(c.file);
+  afterLoad = start;
+}
+
+/** 使用者自己跳到別處;試播就結束 */
+function jump(t: number) {
+  previewing = null;
+  video.currentTime = t;
+}
+
+function stopAtEnd() {
+  if (!previewing || video.currentTime < previewing.end) return;
+  video.currentTime = previewing.end;
+  previewing = null;
+  video.pause();
+}
+
+function watchEnd() {
+  stopAtEnd();
+  if (previewing) requestAnimationFrame(watchEnd);
 }
 
 function setMult(n: number) {
@@ -188,7 +236,9 @@ video.addEventListener('loadedmetadata', async () => {
   }
   if (!video.videoWidth) say('這個瀏覽器不能播這支影片的畫面', 0);
   needsVideo.forEach((b) => (b.disabled = false));
-  void video.play().catch(() => {});
+  if (afterLoad) afterLoad();
+  else void video.play().catch(() => {});
+  afterLoad = null;
 });
 video.addEventListener('durationchange', syncDuration);
 video.addEventListener('timeupdate', syncTime);
@@ -197,6 +247,8 @@ for (const e of ['play', 'pause']) {
   video.addEventListener(e, () => ($('play').textContent = video.paused ? '播放' : '暫停'));
 }
 video.addEventListener('play', endLasso);
+video.addEventListener('pause', () => (previewing = null));
+video.addEventListener('timeupdate', stopAtEnd); // 背景分頁的 requestAnimationFrame 很慢
 video.addEventListener('volumechange', () => (volume.value = String(video.muted ? 0 : video.volume)));
 video.addEventListener('error', () => {
   needsVideo.forEach((b) => (b.disabled = true));
@@ -227,12 +279,14 @@ for (const b of mults) {
     }
   });
 }
+on('clip-start', markStart);
+on('clip-end', () => void markEnd());
 on('full', fullscreen);
 on('open', () => picker.click());
 on('open-big', () => picker.click());
 video.addEventListener('click', toggle);
 video.addEventListener('dblclick', fullscreen);
-seek.addEventListener('input', () => (video.currentTime = Number(seek.value)));
+seek.addEventListener('input', () => jump(Number(seek.value)));
 volume.addEventListener('input', () => setVolume(Number(volume.value)));
 $('rate').addEventListener('change', (e) => (video.playbackRate = Number((e.target as HTMLSelectElement).value)));
 picker.addEventListener('change', () => {
@@ -253,16 +307,18 @@ const KEYS: Record<string, () => void> = {
   s: () => void save(),
   c: () => void copy(),
   a: lasso,
+  i: markStart,
+  o: () => void markEnd(),
   escape: endLasso,
   f: fullscreen,
   m: () => (video.muted = !video.muted),
-  arrowleft: () => ready() && (video.currentTime -= 5),
-  arrowright: () => ready() && (video.currentTime += 5),
+  arrowleft: () => ready() && jump(video.currentTime - 5),
+  arrowright: () => ready() && jump(video.currentTime + 5),
   arrowup: () => setVolume(video.volume + 0.05),
   arrowdown: () => setVolume(video.volume - 0.05),
 };
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target === $('clip-title')) return;
   const key = e.key.toLowerCase();
   // 焦點在控制項上時,空白鍵與方向鍵留給控制項
   const onControl = e.target instanceof Element && e.target.closest('button, input, select');
@@ -301,6 +357,12 @@ document.addEventListener('mousemove', () => {
   idleTimer = window.setTimeout(() => root.classList.add('idle'), 2500);
 });
 
+initClips({
+  current: () => (ready() && file ? { file, time: video.currentTime, angle } : null),
+  canConvert: () => convertible,
+  preview,
+  say,
+});
 needsVideo.forEach((b) => (b.disabled = true));
 try {
   const saved = Number(localStorage.getItem(MULT_KEY));
