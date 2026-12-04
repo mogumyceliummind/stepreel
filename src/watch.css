@@ -34,7 +34,8 @@ video.side { width: 100cqh; height: 100cqw; }
 #clip-list li { display: inline-flex; gap: 2px; font-variant-numeric: tabular-nums; }
 #clip-list button { padding: 4px 8px; white-space: pre; }
 #clip-list [aria-pressed='true'] { background: #3567cf; border-color: #3567cf; }
-#clip-pending { color: #a0a0ac; }
+#clip-pending { align-items: center; gap: 8px; color: #a0a0ac; }
+#clip-mark.marking { background: #b3261e; border-color: #b3261e; }
 #clips .export { margin-left: auto; align-items: center; }
 #clip-title {
   width: 180px; padding: 5px 9px; font: inherit; color: inherit;

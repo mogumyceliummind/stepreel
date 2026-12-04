@@ -29,7 +29,7 @@
     <footer id="bar">
       <section id="clips" aria-label="教學片段" hidden>
         <ol id="clip-list"></ol>
-        <span id="clip-pending" role="status" hidden></span>
+        <span id="clip-pending" class="group" hidden><span role="status"></span><button id="clip-drop" title="Esc">取消</button></span>
         <span class="group export">
           <input id="clip-title" aria-label="教學名稱" placeholder="教學名稱" />
           <button id="clip-export" class="primary">匯出教學</button>
@@ -63,10 +63,7 @@
           <button id="lasso-on" title="圈選一塊畫面(A)">套索</button>
           <button id="copy" title="複製畫面(C)">複製</button>
         </span>
-        <span class="group">
-          <button id="clip-start" title="教學片段從這裡開始(I)">起點</button>
-          <button id="clip-end" title="教學片段到這裡結束(O)">終點</button>
-        </span>
+        <button id="clip-mark" title="標出教學片段(I)">開始片段</button>
         <span id="info"></span>
         <label>速度
           <select id="rate">
