@@ -15,7 +15,7 @@ Visy · 2026-12-04
 
 ## 停在哪裡
 
-- PR #待補(分支 `feat/player-lasso`):套索截圖(`src/lasso.ts`)、逐格 x1 / x2 / x4 / x8。
+- PR #20(分支 `feat/player-lasso`):套索截圖(`src/lasso.ts`)、逐格 x1 / x2 / x4 / x8。
 - 合成影片已驗;真實影片、安裝、實際的下載與剪貼簿沒驗。
 
 ## 待辦(依順序)
