@@ -474,3 +474,79 @@ export async function posterAt(video: Blob, t: number): Promise<Blob> {
     input.dispose();
   }
 }
+
+// ---- 影片播放器用(D-0023) ----
+
+/** 片段的長邊上限(像素)與格率上限 */
+const CLIP_MAX_SIDE = 1920;
+const CLIP_MAX_FPS = 60;
+/** 起訖落在一格中間時,把那一格補完整;螢幕錄影一格可能很長,最多只補這麼多秒 */
+const FRAME_SLACK = 0.05;
+
+export interface ClipRange {
+  /** 秒,和 <video> 的 currentTime 相同 */
+  start: number;
+  end: number;
+  /** 順時針 */
+  angle: 0 | 90 | 180 | 270;
+}
+
+/** 影片的一段轉成套件用的 MP4 H.264(沒有聲音)。只解碼這一段,長影片不會整支放進記憶體。 */
+export async function clipVideo(
+  file: Blob,
+  { start, end, angle }: ClipRange,
+  signal: AbortSignal,
+  onProgress: (ratio: number) => void,
+): Promise<{ video: Blob; duration: number; width: number; height: number }> {
+  const { input, track } = await openVideo(file);
+  let output: Output | null = null;
+  try {
+    const [w, h] = angle % 180 ? [track.displayHeight, track.displayWidth] : [track.displayWidth, track.displayHeight];
+    const k = Math.min(1, CLIP_MAX_SIDE / Math.max(w, h));
+    const width = even(Math.round(w * k));
+    const height = even(Math.round(h * k));
+    if (!(await canEncodeH264(width, height))) throw new Error(`這個瀏覽器不能編碼 H.264(${width}×${height})`);
+    const ctx = new OffscreenCanvas(width, height).getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('無法建立 2D canvas');
+
+    const target = new BufferTarget();
+    output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+    const source = new CanvasSource(ctx.canvas, { codec: 'avc', quality: QUALITY_HIGH });
+    output.addVideoTrack(source);
+    await output.start();
+
+    // sink 的 rotation 會取代檔案裡記的方向,所以要加上去
+    const rotation = (((await track.getRotation()) + angle) % 360) as ClipRange['angle'];
+    const sink = new CanvasSink(track, { width, height, fit: 'fill', rotation, poolSize: 2 });
+    let origin: number | null = null;
+    let last = 0;
+    let covered = 0;
+    let until = 0;
+    for await (const frame of sink.canvases(start, end)) {
+      signal.throwIfAborted();
+      origin ??= Math.max(frame.timestamp, start - FRAME_SLACK);
+      const ts = Math.max(0, frame.timestamp - origin);
+      until = Math.min(frame.timestamp + Math.max(frame.duration, 1 / 120), end + FRAME_SLACK) - origin;
+      // 高格率的影片跳過多的格;時間戳可能只記到毫秒,留一點誤差
+      if (covered && ts - last < 1 / CLIP_MAX_FPS - 0.0015) continue;
+      ctx.drawImage(frame.canvas, 0, 0);
+      await source.add(ts, until - ts);
+      last = ts;
+      covered = until;
+      onProgress(Math.min(1, until / (end - start)));
+    }
+    if (origin === null) throw new Error('這一段沒有畫面');
+    // 最後一格被跳過時,前一格延長到結尾
+    if (until > covered + 0.001) await source.add(covered, until - covered);
+    signal.throwIfAborted();
+    await output.finalize();
+    if (!target.buffer) throw new Error('編碼沒有產生輸出');
+    const video = new Blob([target.buffer], { type: 'video/mp4' });
+    return { video, duration: await videoDuration(video), width, height };
+  } catch (e) {
+    if (output && output.state !== 'finalized') await output.cancel();
+    throw e;
+  } finally {
+    input.dispose();
+  }
+}

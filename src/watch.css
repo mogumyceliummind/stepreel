@@ -29,6 +29,18 @@ video.side { width: 100cqh; height: 100cqw; }
 @media (prefers-reduced-motion: reduce) { #lasso path { animation: none !important; } }
 #lasso-bar { position: absolute; display: flex; gap: 4px; padding: 4px; border-radius: 8px; background: rgb(30 30 36 / 0.92); }
 #bar { padding: 8px 12px 10px; border-top: 1px solid var(--line); }
+#clips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+#clip-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 25vh; overflow-y: auto; }
+#clip-list li { display: inline-flex; gap: 2px; font-variant-numeric: tabular-nums; }
+#clip-list button { padding: 4px 8px; white-space: pre; }
+#clip-list [aria-pressed='true'] { background: #3567cf; border-color: #3567cf; }
+#clip-pending { color: #a0a0ac; }
+#clips .export { margin-left: auto; align-items: center; }
+#clip-title {
+  width: 180px; padding: 5px 9px; font: inherit; color: inherit;
+  background: #26262d; border: 1px solid var(--line); border-radius: 6px;
+}
+#clip-progress { width: 120px; accent-color: var(--accent); }
 .seek { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .seek input { flex: 1; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
