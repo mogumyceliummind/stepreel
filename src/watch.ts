@@ -1,5 +1,6 @@
 // 影片播放器:開啟本機影片,旋轉、逐格、存下畫面。安裝後可在系統設為影片的預設程式(file_handlers)。
-import { framePng, snapFps, stamp, stepTime } from './frames';
+import { framePng, frameSize, snapFps, stamp, stepTime } from './frames';
+import { endLasso, lassoActive, lassoRegion, startLasso } from './lasso';
 
 interface LaunchQueue {
   setConsumer(fn: (p: { files?: readonly FileSystemFileHandle[] }) => void): void;
@@ -12,9 +13,13 @@ const seek = $<HTMLInputElement>('seek');
 const volume = $<HTMLInputElement>('volume');
 const picker = $<HTMLInputElement>('file');
 const notice = $('notice');
-const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'copy'].map((id) => $<HTMLButtonElement>(id));
+const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'lasso-on', 'copy'].map((id) => $<HTMLButtonElement>(id));
 
 const DEFAULT_FPS = 30;
+const MULT_KEY = 'stepreel-watch-step';
+const mults = [...document.querySelectorAll<HTMLButtonElement>('#mult button')];
+/** 逐格一次跳幾格 */
+let mult = 1;
 let file: File | null = null;
 let url = '';
 let angle = 0;
@@ -52,6 +57,7 @@ function syncDuration() {
 }
 
 function rotate(dir: -1 | 1 | 0) {
+  endLasso();
   angle = dir ? (angle + dir * 90 + 360) % 360 : 0;
   video.style.setProperty('--angle', `${angle}deg`);
   video.classList.toggle('side', angle % 180 !== 0);
@@ -107,18 +113,35 @@ function toggle() {
   else video.pause();
 }
 
-function step(n: number) {
+function step(dir: -1 | 1) {
   if (!ready()) return;
   video.pause();
-  video.currentTime = stepTime(video.currentTime, fps, n, Math.min(video.duration, videoEnd));
+  video.currentTime = stepTime(video.currentTime, fps, dir * mult, Math.min(video.duration, videoEnd));
+}
+
+function setMult(n: number) {
+  mult = n;
+  mults.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.value) === n)));
+}
+
+function lasso() {
+  if (lassoActive()) return endLasso();
+  if (!ready()) return;
+  video.pause();
+  const { w, h } = frameSize(video, angle);
+  startLasso(w, h);
+  say('按住拖曳圈選範圍,Esc 取消', 4000);
 }
 
 async function save() {
   if (!ready() || !file) return;
-  const name = `${file.name.replace(/\.[^.]+$/, '')}_${stamp(video.currentTime)}${angle ? `_r${angle}` : ''}.png`;
+  const region = lassoRegion();
+  const name = `${file.name.replace(/\.[^.]+$/, '')}_${stamp(video.currentTime)}${angle ? `_r${angle}` : ''}${region ? '_lasso' : ''}.png`;
   try {
+    const png = framePng(video, angle, region);
+    endLasso();
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(await framePng(video, angle));
+    a.href = URL.createObjectURL(await png);
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
@@ -131,8 +154,11 @@ async function save() {
 async function copy() {
   if (!ready()) return;
   try {
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': framePng(video, angle) })]);
-    say('已複製畫面');
+    const region = lassoRegion();
+    const png = framePng(video, angle, region);
+    endLasso();
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    say(region ? '已複製圈選範圍' : '已複製畫面');
   } catch {
     say('無法複製這個畫面');
   }
@@ -170,6 +196,7 @@ video.addEventListener('seeking', syncTime);
 for (const e of ['play', 'pause']) {
   video.addEventListener(e, () => ($('play').textContent = video.paused ? '播放' : '暫停'));
 }
+video.addEventListener('play', endLasso);
 video.addEventListener('volumechange', () => (volume.value = String(video.muted ? 0 : video.volume)));
 video.addEventListener('error', () => {
   needsVideo.forEach((b) => (b.disabled = true));
@@ -186,6 +213,20 @@ on('left', () => rotate(-1));
 on('right', () => rotate(1));
 on('save', () => void save());
 on('copy', () => void copy());
+on('lasso-on', lasso);
+on('lasso-save', () => void save());
+on('lasso-copy', () => void copy());
+on('lasso-cancel', endLasso);
+for (const b of mults) {
+  b.addEventListener('click', () => {
+    setMult(Number(b.value));
+    try {
+      localStorage.setItem(MULT_KEY, b.value);
+    } catch {
+      // 不能存就只在這次有效
+    }
+  });
+}
 on('full', fullscreen);
 on('open', () => picker.click());
 on('open-big', () => picker.click());
@@ -211,6 +252,8 @@ const KEYS: Record<string, () => void> = {
   ']': () => ready() && rotate(1),
   s: () => void save(),
   c: () => void copy(),
+  a: lasso,
+  escape: endLasso,
   f: fullscreen,
   m: () => (video.muted = !video.muted),
   arrowleft: () => ready() && (video.currentTime -= 5),
@@ -259,6 +302,12 @@ document.addEventListener('mousemove', () => {
 });
 
 needsVideo.forEach((b) => (b.disabled = true));
+try {
+  const saved = Number(localStorage.getItem(MULT_KEY));
+  if (mults.some((b) => Number(b.value) === saved)) setMult(saved);
+} catch {
+  // 讀不到就用預設的 1 格
+}
 
 // 從檔案總管開啟(安裝後)
 const queue = (window as unknown as { launchQueue?: LaunchQueue }).launchQueue;

@@ -16,6 +16,14 @@
         <p>把影片拖進來,或</p>
         <button id="open-big" class="primary">開啟影片</button>
       </div>
+      <div id="lasso" hidden>
+        <svg aria-hidden="true"><path /><path /></svg>
+        <div id="lasso-bar" hidden>
+          <button id="lasso-save">存圖</button>
+          <button id="lasso-copy">複製</button>
+          <button id="lasso-cancel">取消</button>
+        </div>
+      </div>
       <p id="notice" role="status" hidden></p>
     </main>
     <footer id="bar">
@@ -28,6 +36,12 @@
         <button id="play" class="primary" title="空白鍵">播放</button>
         <span class="group">
           <button id="back" title="上一格(,)">‹ 上一格</button>
+          <span id="mult" class="group" role="group" aria-label="每次跳幾格">
+            <button value="1" title="每次跳 1 格" aria-pressed="true">x1</button>
+            <button value="2" title="每次跳 2 格" aria-pressed="false">x2</button>
+            <button value="4" title="每次跳 4 格" aria-pressed="false">x4</button>
+            <button value="8" title="每次跳 8 格" aria-pressed="false">x8</button>
+          </span>
           <button id="next" title="下一格(.)">下一格 ›</button>
         </span>
         <span class="group">
@@ -36,6 +50,7 @@
         </span>
         <span class="group">
           <button id="save" title="存成 PNG(S)">存圖</button>
+          <button id="lasso-on" title="圈選一塊畫面(A)">套索</button>
           <button id="copy" title="複製畫面(C)">複製</button>
         </span>
         <span id="info"></span>
