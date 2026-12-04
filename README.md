@@ -8,7 +8,7 @@
 
 不必安裝,錄製與轉檔都在瀏覽器裡做。支援桌機的 Chrome、Edge。
 
-線上版:https://mogumyceliummind.github.io/stepreel/ (錄製頁;試播頁在 `player.html`)。`main` 更新時自動部署。
+線上版:https://mogumyceliummind.github.io/stepreel/ (錄製頁;試播頁在 `player.html`,影片播放器在 `watch/`)。`main` 更新時自動部署。
 
 ## 播放元件
 

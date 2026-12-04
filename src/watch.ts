@@ -1,0 +1,268 @@
+// 影片播放器:開啟本機影片,旋轉、逐格、存下畫面。安裝後可在系統設為影片的預設程式(file_handlers)。
+import { framePng, snapFps, stamp, stepTime } from './frames';
+
+interface LaunchQueue {
+  setConsumer(fn: (p: { files?: readonly FileSystemFileHandle[] }) => void): void;
+}
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const stage = $('stage');
+const video = $<HTMLVideoElement>('video');
+const seek = $<HTMLInputElement>('seek');
+const volume = $<HTMLInputElement>('volume');
+const picker = $<HTMLInputElement>('file');
+const notice = $('notice');
+const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'copy'].map((id) => $<HTMLButtonElement>(id));
+
+const DEFAULT_FPS = 30;
+let file: File | null = null;
+let url = '';
+let angle = 0;
+let fps = DEFAULT_FPS;
+/** 影像軌結束的時間;音軌常常比較長,逐格超過這裡會出現錯的畫面 */
+let videoEnd = Infinity;
+let noticeTimer = 0;
+
+const ready = () => video.readyState >= 2 && video.videoWidth > 0;
+
+function say(text: string, ms = 2000) {
+  clearTimeout(noticeTimer);
+  notice.textContent = text;
+  notice.hidden = false;
+  if (ms) noticeTimer = window.setTimeout(() => (notice.hidden = true), ms);
+}
+
+function clock(sec: number): string {
+  const s = Number.isFinite(sec) ? Math.floor(sec) : 0;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function syncTime() {
+  seek.value = String(video.currentTime);
+  $('now').textContent = clock(video.currentTime);
+}
+
+function syncDuration() {
+  const ok = Number.isFinite(video.duration);
+  seek.disabled = !ok;
+  seek.max = ok ? String(video.duration) : '0';
+  $('total').textContent = clock(video.duration);
+}
+
+function rotate(dir: -1 | 1 | 0) {
+  angle = dir ? (angle + dir * 90 + 360) % 360 : 0;
+  video.style.setProperty('--angle', `${angle}deg`);
+  video.classList.toggle('side', angle % 180 !== 0);
+}
+
+function open(f: File) {
+  file = f;
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(f);
+  notice.hidden = true;
+  $('empty').hidden = true;
+  $('info').textContent = '';
+  document.title = `${f.name} - stepreel 播放器`;
+  fps = DEFAULT_FPS;
+  videoEnd = Infinity;
+  rotate(0);
+  needsVideo.forEach((b) => (b.disabled = true));
+  video.src = url;
+  video.playbackRate = Number($<HTMLSelectElement>('rate').value);
+  void inspect(f);
+}
+
+/** 讀格率,並在音軌不能播時提示(瀏覽器會直接靜音,不會報錯) */
+async function inspect(f: File) {
+  const { ALL_FORMATS, BlobSource, Input } = await import('mediabunny');
+  const input = new Input({ source: new BlobSource(f), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    const audio = await input.getPrimaryAudioTrack();
+    const rate = track ? (await track.computePacketStats(200)).averagePacketRate : 0;
+    const end = track ? await track.computeDuration() : 0;
+    const silent = audio !== null && !(await audio.canDecode());
+    if (f !== file) return;
+    if (rate > 0) fps = snapFps(rate);
+    if (end > 0) videoEnd = end;
+    $('info').textContent = [
+      track && `${track.displayWidth}×${track.displayHeight}`,
+      rate > 0 && `${fps} fps`,
+      track?.codec,
+      audio && (audio.codec ?? '未知音訊'),
+    ].filter(Boolean).join(' · ');
+    if (silent && !video.error) say(`這個瀏覽器可能不能播這支影片的聲音(${audio.codec ?? '未知格式'})`, 6000);
+  } catch {
+    // 讀不懂的容器:能不能播由 <video> 決定,格率用預設值
+  } finally {
+    input.dispose();
+  }
+}
+
+function toggle() {
+  if (!ready()) return;
+  if (video.paused) void video.play().catch(() => {});
+  else video.pause();
+}
+
+function step(n: number) {
+  if (!ready()) return;
+  video.pause();
+  video.currentTime = stepTime(video.currentTime, fps, n, Math.min(video.duration, videoEnd));
+}
+
+async function save() {
+  if (!ready() || !file) return;
+  const name = `${file.name.replace(/\.[^.]+$/, '')}_${stamp(video.currentTime)}${angle ? `_r${angle}` : ''}.png`;
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await framePng(video, angle));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    say('已存成 PNG');
+  } catch {
+    say('無法存下這個畫面');
+  }
+}
+
+async function copy() {
+  if (!ready()) return;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': framePng(video, angle) })]);
+    say('已複製畫面');
+  } catch {
+    say('無法複製這個畫面');
+  }
+}
+
+function fullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void document.documentElement.requestFullscreen().catch(() => {});
+}
+
+function setVolume(v: number) {
+  video.volume = Math.min(1, Math.max(0, v));
+  video.muted = false;
+}
+
+// ---- 影片事件 ----
+
+video.addEventListener('loadedmetadata', async () => {
+  const src = video.src;
+  // MediaRecorder 錄的 WebM 沒寫長度:跳到很後面,瀏覽器就會算出來
+  if (video.duration === Infinity) {
+    const done = new Promise((ok) => video.addEventListener('seeked', ok, { once: true }));
+    video.currentTime = 1e7;
+    await done;
+    if (src !== video.src) return;
+    video.currentTime = 0;
+  }
+  if (!video.videoWidth) say('這個瀏覽器不能播這支影片的畫面', 0);
+  needsVideo.forEach((b) => (b.disabled = false));
+  void video.play().catch(() => {});
+});
+video.addEventListener('durationchange', syncDuration);
+video.addEventListener('timeupdate', syncTime);
+video.addEventListener('seeking', syncTime);
+for (const e of ['play', 'pause']) {
+  video.addEventListener(e, () => ($('play').textContent = video.paused ? '播放' : '暫停'));
+}
+video.addEventListener('volumechange', () => (volume.value = String(video.muted ? 0 : video.volume)));
+video.addEventListener('error', () => {
+  needsVideo.forEach((b) => (b.disabled = true));
+  say(`這個瀏覽器不能播「${file?.name ?? ''}」的格式`, 0);
+});
+
+// ---- 操作 ----
+
+const on = (id: string, fn: () => void) => $(id).addEventListener('click', fn);
+on('play', toggle);
+on('back', () => step(-1));
+on('next', () => step(1));
+on('left', () => rotate(-1));
+on('right', () => rotate(1));
+on('save', () => void save());
+on('copy', () => void copy());
+on('full', fullscreen);
+on('open', () => picker.click());
+on('open-big', () => picker.click());
+video.addEventListener('click', toggle);
+video.addEventListener('dblclick', fullscreen);
+seek.addEventListener('input', () => (video.currentTime = Number(seek.value)));
+volume.addEventListener('input', () => setVolume(Number(volume.value)));
+$('rate').addEventListener('change', (e) => (video.playbackRate = Number((e.target as HTMLSelectElement).value)));
+picker.addEventListener('change', () => {
+  const f = picker.files?.[0];
+  picker.value = ''; // 再選同一個檔案也要觸發
+  if (f) open(f);
+});
+
+const KEYS: Record<string, () => void> = {
+  ' ': toggle,
+  k: toggle,
+  ',': () => step(-1),
+  '.': () => step(1),
+  '<': () => step(-1),
+  '>': () => step(1),
+  '[': () => ready() && rotate(-1),
+  ']': () => ready() && rotate(1),
+  s: () => void save(),
+  c: () => void copy(),
+  f: fullscreen,
+  m: () => (video.muted = !video.muted),
+  arrowleft: () => ready() && (video.currentTime -= 5),
+  arrowright: () => ready() && (video.currentTime += 5),
+  arrowup: () => setVolume(video.volume + 0.05),
+  arrowdown: () => setVolume(video.volume - 0.05),
+};
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = e.key.toLowerCase();
+  // 焦點在控制項上時,空白鍵與方向鍵留給控制項
+  const onControl = e.target instanceof Element && e.target.closest('button, input, select');
+  if (onControl && (key === ' ' || key.startsWith('arrow'))) return;
+  const fn = KEYS[key];
+  if (!fn) return;
+  e.preventDefault();
+  fn();
+});
+// 用滑鼠按按鈕不搶焦點,之後空白鍵仍是播放/暫停
+$('bar').addEventListener('mousedown', (e) => {
+  if (e.target instanceof Element && e.target.closest('button')) e.preventDefault();
+});
+for (const el of [seek, volume, $('rate')]) el.addEventListener('change', () => el.blur());
+
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  stage.classList.add('drop');
+});
+document.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) stage.classList.remove('drop');
+});
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  stage.classList.remove('drop');
+  const f = e.dataTransfer?.files[0];
+  if (f) open(f);
+});
+
+// 全螢幕時,滑鼠停住就收起控制列
+let idleTimer = 0;
+document.addEventListener('mousemove', () => {
+  const root = document.documentElement;
+  root.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = window.setTimeout(() => root.classList.add('idle'), 2500);
+});
+
+needsVideo.forEach((b) => (b.disabled = true));
+
+// 從檔案總管開啟(安裝後)
+const queue = (window as unknown as { launchQueue?: LaunchQueue }).launchQueue;
+queue?.setConsumer((p) => {
+  const h = p.files?.[0];
+  if (h) void h.getFile().then(open, () => say('無法讀取這個檔案'));
+});
