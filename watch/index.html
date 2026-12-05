@@ -69,38 +69,80 @@
         <span id="lane-info" class="dim"></span>
       </div>
       <div class="buttons">
-        <button id="play" class="primary" title="空白鍵">播放</button>
+        <button id="play" class="primary icon" aria-label="播放" data-tip="播放(空白鍵)">
+          <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15L19 12z" /></svg>
+          <svg class="hold" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+        </button>
+        <!-- 圖示按鈕的說明放在 data-tip(滑鼠停留時顯示)與 aria-label -->
         <span class="group">
-          <button id="back" title="上一格(,)">‹ 上一格</button>
-          <span id="mult" class="group" role="group" aria-label="每次跳幾格">
-            <button value="1" title="每次跳 1 格" aria-pressed="true">x1</button>
-            <button value="2" title="每次跳 2 格" aria-pressed="false">x2</button>
-            <button value="4" title="每次跳 4 格" aria-pressed="false">x4</button>
-            <button value="8" title="每次跳 8 格" aria-pressed="false">x8</button>
+          <button id="back" class="icon" aria-label="上一格" data-tip="上一格(,)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14" /><path d="M18 5.5 9 12l9 6.5z" /></svg>
+          </button>
+          <span class="stepper" role="group" aria-label="每次跳幾格">
+            <button id="mult-down" class="icon small" aria-label="少跳一些" data-tip="每次跳的格數減半">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
+            </button>
+            <button id="mult-value" class="value" aria-label="每次跳 1 格,按一下恢復 1 格" data-tip="每次跳幾格(按一下恢復 x1)">x1</button>
+            <button id="mult-up" class="icon small" aria-label="多跳一些" data-tip="每次跳的格數加倍">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /><path d="M12 6v12" /></svg>
+            </button>
           </span>
-          <button id="next" title="下一格(.)">下一格 ›</button>
+          <button id="next" class="icon" aria-label="下一格" data-tip="下一格(.)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14" /><path d="M6 5.5 15 12l-9 6.5z" /></svg>
+          </button>
         </span>
         <span class="group">
-          <button id="left" title="向左轉([)">左轉</button>
-          <button id="right" title="向右轉(])">右轉</button>
+          <button id="left" class="icon" aria-label="向左轉" data-tip="向左轉([)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="9" height="11" rx="1.5" /><path d="M20 15v-5a6 6 0 0 0-6-6H9" /><path d="m12 1-3 3 3 3" /></svg>
+          </button>
+          <button id="right" class="icon" aria-label="向右轉" data-tip="向右轉(])">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="11" y="10" width="9" height="11" rx="1.5" /><path d="M4 15v-5a6 6 0 0 1 6-6h5" /><path d="m12 1 3 3-3 3" /></svg>
+          </button>
         </span>
         <span class="group">
-          <button id="save" title="存成 PNG(S)">存圖</button>
-          <button id="lasso-on" title="圈選一塊畫面(A)">套索</button>
-          <button id="copy" title="複製畫面(C)">複製</button>
+          <button id="save" class="icon" aria-label="存成 PNG" data-tip="存成 PNG(S)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></svg>
+          </button>
+          <button id="lasso-on" class="icon" aria-pressed="false" aria-label="套索:圈選一塊畫面" data-tip="套索:圈選一塊畫面(A)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="13" cy="9.5" rx="8" ry="5.5" stroke-dasharray="3.2 2.6" /><path d="M7.5 13.5c-2 1.2-2 4 .5 4.3 1.8.2 1.8 2.4-.3 3.2" /></svg>
+          </button>
+          <button id="copy" class="icon" aria-label="複製畫面" data-tip="複製畫面(C)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" /></svg>
+          </button>
         </span>
         <span id="clip-pending" class="group tutor-only" hidden><span role="status"></span><button id="clip-drop" title="Esc">取消</button></span>
         <button id="clip-mark" class="tutor-only" title="標出教學片段(I)">開始片段</button>
         <span id="info"></span>
         <span id="update" role="status" hidden>有新版本 <button id="update-reload" class="primary">立即更新</button></span>
-        <label>速度
-          <select id="rate">
-            <option>0.25</option><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option>
-          </select>
-        </label>
-        <label>音量 <input id="volume" type="range" min="0" max="1" step="0.05" value="1" /></label>
+        <span class="stepper" role="group" aria-label="播放速度">
+          <span class="dim">速度</span>
+          <button id="rate-down" class="icon small" aria-label="慢一點" data-tip="慢 0.25 倍(-)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /></svg>
+          </button>
+          <button id="rate-value" class="value" aria-label="速度 1 倍,按一下恢復" data-tip="按一下恢復 1×(0)">1×</button>
+          <button id="rate-up" class="icon small" aria-label="快一點" data-tip="快 0.25 倍(=)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" /><path d="M12 6v12" /></svg>
+          </button>
+        </span>
+        <span class="group volume">
+          <button id="mute" class="icon" aria-label="靜音" aria-pressed="false" data-tip="靜音(M)" data-level="2">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5 6.5 9H3v6h3.5l4.5 4z" />
+              <path class="w1" d="M15 9.5a3.5 3.5 0 0 1 0 5" />
+              <path class="w2" d="M18 6.5a8 8 0 0 1 0 11" />
+              <path class="x" d="m16 9.5 5 5m0-5-5 5" />
+            </svg>
+          </button>
+          <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="音量" />
+          <button id="device-audio" class="icon" aria-label="依輸出裝置記音量" aria-pressed="false" data-tip="依輸出裝置記音量:關">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><path d="M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5zM20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5z" /></svg>
+          </button>
+        </span>
         <button id="mode" title="教學模式(T)" aria-pressed="false">教學</button>
-        <button id="full" title="F">全螢幕</button>
+        <button id="full" class="icon" aria-label="全螢幕" data-tip="全螢幕(F)">
+          <svg class="enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+          <svg class="leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5" /></svg>
+        </button>
         <button id="open">開啟</button>
       </div>
     </footer>
