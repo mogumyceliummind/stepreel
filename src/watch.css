@@ -6,7 +6,8 @@ body {
   margin: 0; height: 100dvh; display: flex; flex-direction: column;
   background: var(--bg); color: #e8e8ee; font: 14px/1.4 system-ui, 'Noto Sans TC', sans-serif;
 }
-#stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; container-type: size; }
+#main { flex: 1; min-height: 0; display: flex; }
+#stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #000; container-type: size; }
 #stage.drop { outline: 3px solid var(--accent); outline-offset: -3px; }
 /* 轉 90、270 度時寬高互換,object-fit 就會配合畫面縮放 */
 video {
@@ -30,21 +31,16 @@ video.side { width: 100cqh; height: 100cqw; }
 @media (prefers-reduced-motion: reduce) { #lasso path { animation: none !important; } }
 #lasso-bar { position: absolute; display: flex; gap: 4px; padding: 4px; border-radius: 8px; background: rgb(30 30 36 / 0.92); }
 #bar { padding: 8px 12px 10px; border-top: 1px solid var(--line); }
-#clips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
-#clip-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 25vh; overflow-y: auto; }
-#clip-list li { display: inline-flex; gap: 2px; font-variant-numeric: tabular-nums; }
-#clip-list button { padding: 4px 8px; white-space: pre; }
-#clip-list [aria-pressed='true'] { background: #3567cf; border-color: #3567cf; }
 #clip-pending { align-items: center; gap: 8px; color: #a0a0ac; }
 #clip-mark.marking { background: #b3261e; border-color: #b3261e; }
-#clips .export { margin-left: auto; align-items: center; }
 #clip-title {
   width: 180px; padding: 5px 9px; font: inherit; color: inherit;
   background: #26262d; border: 1px solid var(--line); border-radius: 6px;
 }
 #clip-progress { width: 120px; accent-color: var(--accent); }
 .seek { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
-.seek input { flex: 1; }
+.seek input { width: 100%; margin: 0; }
+#seek-wrap { position: relative; flex: 1; display: flex; align-items: center; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
 .group { display: inline-flex; gap: 4px; }
 #info { flex: 1; color: #a0a0ac; font-size: 12px; }
@@ -63,3 +59,59 @@ button:disabled { opacity: 0.4; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :fullscreen.idle { cursor: none; }
 :fullscreen.idle #bar { display: none; }
+
+/* 教學模式(D-0027):設定欄、修剪時間軸、步驟列只在教學模式出現 */
+body:not(.tutor) .tutor-only { display: none !important; }
+#mode[aria-pressed='true'] { background: #3567cf; border-color: #3567cf; }
+.dim { color: #a0a0ac; }
+#side { width: 230px; flex: none; padding: 12px; border-left: 1px solid var(--line); overflow-y: auto; }
+#side h2 { margin: 0 0 2px; font-size: 15px; font-weight: 600; }
+#side-file { margin: 0 0 10px; font-size: 12px; overflow-wrap: anywhere; }
+#side-empty { color: #a0a0ac; }
+#side dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+#side dt { color: #a0a0ac; }
+#side dd { margin: 0; }
+#side .wrap { flex-wrap: wrap; margin-bottom: 10px; }
+#side .check { display: flex; margin-bottom: 14px; }
+button.danger { color: #ff8a80; }
+button.danger:hover { background: #4a1f1c; }
+#marks { position: absolute; left: 8px; right: 8px; top: 50%; height: 10px; transform: translateY(-50%); pointer-events: none; }
+.mark { position: absolute; top: 0; bottom: 0; min-width: 2px; border-radius: 3px; background: rgb(255 255 255 / 0.28); }
+.mark.on { background: rgb(91 141 239 / 0.75); top: -2px; bottom: -2px; }
+.mark.pending { width: 2px; background: #e5484d; top: -4px; bottom: -4px; }
+#trim { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+#lane {
+  position: relative; flex: 1; height: 30px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; touch-action: none;
+  background: repeating-linear-gradient(90deg, #2a2a32 0 1px, transparent 1px 12px), #1c1c22;
+}
+#lane-range { position: absolute; top: 0; bottom: 0; background: rgb(91 141 239 / 0.3); }
+#lane-head { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+#lane .handle {
+  position: absolute; top: -4px; bottom: -4px; width: 12px; margin-left: -6px; padding: 0; cursor: ew-resize;
+  background: var(--accent); border: 2px solid #16161a; border-radius: 4px; touch-action: none;
+}
+#lane .handle:hover { background: #7aa5f5; }
+#steps {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px 10px; border-top: 1px solid var(--line); background: #111115;
+}
+#clip-list { flex: 1; display: flex; align-items: stretch; gap: 4px; margin: 0; padding: 0 0 4px; list-style: none; overflow-x: auto; }
+.gap-item { display: flex; }
+#clip-list .gap { padding: 0 6px; color: #a0a0ac; }
+#clip-list .gap[aria-pressed='true'] { color: #fff; border-color: #e5484d; }
+.card { display: flex; flex-direction: column; gap: 2px; flex: none; width: 128px; }
+.card-main {
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 4px; text-align: left; font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.card.on .card-main { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.card img { width: 100%; height: 66px; object-fit: contain; background: #000; border-radius: 3px; }
+.card b { position: absolute; top: 6px; left: 6px; min-width: 18px; padding: 0 4px; text-align: center; border-radius: 4px; background: #3567cf; }
+.card span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-tools { display: flex; gap: 2px; }
+.card-tools button { flex: 1; padding: 1px 0; }
+#steps .export { flex: none; flex-direction: column; align-items: stretch; }
+:fullscreen.idle #steps, :fullscreen.idle #side { display: none !important; }
+@media (max-width: 760px) {
+  #main { flex-direction: column; }
+  #side { width: auto; max-height: 30vh; border-left: 0; border-top: 1px solid var(--line); }
+}

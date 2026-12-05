@@ -1,5 +1,5 @@
 // 影片播放器:開啟本機影片,旋轉、逐格、存下畫面。安裝後可在系統設為影片的預設程式(file_handlers)。
-import { dropPending, hasUnexported, initClips, mark, type Clip } from './clips';
+import { dropPending, hasUnexported, initClips, loopTarget, mark, onRotate, onTime, onVideo, setHere, setMode, tutoring, type Clip } from './clips';
 import { framePng, frameSize, snapFps, stamp, stepTime } from './frames';
 import { endLasso, lassoActive, lassoRegion, startLasso } from './lasso';
 import { initUpdates } from './pwa';
@@ -34,8 +34,10 @@ let noticeTimer = 0;
 let convertible: Promise<boolean> = Promise.resolve(false);
 /** 影片載入後要做的事;沒有就從頭播 */
 let afterLoad: (() => void) | null = null;
-/** 試播中的片段;播到終點就停 */
-let previewing: Clip | null = null;
+/** 上一次看到的播放位置;循環選中的步驟用(D-0027) */
+let lastTime = 0;
+/** 目前的影片載入好了(換影片到 loadedmetadata 之間是 false) */
+let loaded = false;
 
 const ready = () => video.readyState >= 2 && video.videoWidth > 0;
 
@@ -67,6 +69,7 @@ function syncDuration() {
 
 function rotate(dir: -1 | 1 | 0) {
   setAngle((dir ? (angle + dir * 90 + 360) % 360 : 0) as Clip['angle']);
+  onRotate(angle);
 }
 
 function setAngle(a: Clip['angle']) {
@@ -78,7 +81,7 @@ function setAngle(a: Clip['angle']) {
 
 function open(f: File) {
   file = f;
-  previewing = afterLoad = null;
+  afterLoad = null;
   dropPending();
   if (url) URL.revokeObjectURL(url);
   url = URL.createObjectURL(f);
@@ -88,7 +91,9 @@ function open(f: File) {
   document.title = `${f.name} - stepreel 播放器`;
   fps = DEFAULT_FPS;
   videoEnd = Infinity;
-  rotate(0);
+  loaded = false;
+  // 不通知步驟:換到某一步的影片時,方向由那一步決定
+  setAngle(0);
   needsVideo.forEach((b) => (b.disabled = true));
   video.src = url;
   video.playbackRate = Number($<HTMLSelectElement>('rate').value);
@@ -137,36 +142,61 @@ function step(dir: -1 | 1) {
   video.currentTime = stepTime(video.currentTime, fps, dir * mult, Math.min(video.duration, videoEnd));
 }
 
-/** 試播一個片段;是另一支影片的就先開那一支 */
-function preview(c: Clip) {
-  const start = () => {
+/** 跳到步驟的影片與位置並暫停;是另一支影片的就先開那一支 */
+function show(c: Clip, t: number, done?: () => void) {
+  const go = () => {
     setAngle(c.angle);
-    video.currentTime = c.start;
-    previewing = c;
-    void video.play().catch(() => {});
-    requestAnimationFrame(watchEnd);
+    video.pause();
+    jump(t);
+    done?.();
   };
-  if (c.file === file && ready()) return start();
+  if (c.file === file && ready()) return go();
   open(c.file);
-  afterLoad = start;
+  afterLoad = go;
 }
 
-/** 使用者自己跳到別處;試播就結束 */
 function jump(t: number) {
-  previewing = null;
   video.currentTime = t;
+  lastTime = t;
 }
 
-function stopAtEnd() {
-  if (!previewing || video.currentTime < previewing.end) return;
-  video.currentTime = previewing.end;
-  previewing = null;
-  video.pause();
+/** 目前畫面的縮圖(長邊 240),方向和畫面上看到的一樣;跳轉中就等跳完 */
+async function thumb(): Promise<string> {
+  if (video.seeking) await new Promise((ok) => video.addEventListener('seeked', ok, { once: true }));
+  const { w, h } = frameSize(video, angle);
+  const k = Math.min(1, 240 / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * k));
+  canvas.height = Math.max(1, Math.round(h * k));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((angle * Math.PI) / 180);
+  ctx.scale(k, k);
+  ctx.drawImage(video, -video.videoWidth / 2, -video.videoHeight / 2);
+  return canvas.toDataURL('image/jpeg', 0.8);
 }
 
-function watchEnd() {
-  stopAtEnd();
-  if (previewing) requestAnimationFrame(watchEnd);
+/** 檢查要不要循環選中的步驟,並更新修剪時間軸的指針 */
+function tick() {
+  const t = video.currentTime;
+  // 播到結尾時留著結尾前的位置,給 ended 判斷要不要循環
+  if (video.ended) return onTime();
+  const back = video.paused ? null : loopTarget(lastTime, t);
+  if (back === null) lastTime = t;
+  else jump(back);
+  onTime();
+}
+
+let ticking = false;
+/** 播放中每一格跑一次 tick */
+function frameLoop() {
+  if (video.paused) {
+    ticking = false;
+    return;
+  }
+  tick();
+  requestAnimationFrame(frameLoop);
 }
 
 function setMult(n: number) {
@@ -238,19 +268,37 @@ video.addEventListener('loadedmetadata', async () => {
   }
   if (!video.videoWidth) say('這個瀏覽器不能播這支影片的畫面', 0);
   needsVideo.forEach((b) => (b.disabled = false));
+  loaded = video.videoWidth > 0;
+  onVideo();
   if (afterLoad) afterLoad();
   else void video.play().catch(() => {});
   afterLoad = null;
 });
-video.addEventListener('durationchange', syncDuration);
+video.addEventListener('durationchange', () => {
+  syncDuration();
+  onVideo();
+});
 video.addEventListener('timeupdate', syncTime);
 video.addEventListener('seeking', syncTime);
+video.addEventListener('seeking', onTime);
+video.addEventListener('seeked', () => (lastTime = video.currentTime));
 for (const e of ['play', 'pause']) {
   video.addEventListener(e, () => ($('play').textContent = video.paused ? '播放' : '暫停'));
 }
 video.addEventListener('play', endLasso);
-video.addEventListener('pause', () => (previewing = null));
-video.addEventListener('timeupdate', stopAtEnd); // 背景分頁的 requestAnimationFrame 很慢
+video.addEventListener('play', () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(frameLoop);
+});
+video.addEventListener('timeupdate', tick); // 背景分頁的 requestAnimationFrame 很慢
+// 步驟標到影片最後一格時,播到結尾就停了,走不到終點的判斷
+video.addEventListener('ended', () => {
+  const back = loopTarget(lastTime, Infinity);
+  if (back === null) return;
+  jump(back);
+  void video.play().catch(() => {});
+});
 video.addEventListener('volumechange', () => (volume.value = String(video.muted ? 0 : video.volume)));
 video.addEventListener('error', () => {
   needsVideo.forEach((b) => (b.disabled = true));
@@ -300,8 +348,9 @@ const KEYS: Record<string, () => void> = {
   k: toggle,
   ',': () => step(-1),
   '.': () => step(1),
-  '<': () => step(-1),
-  '>': () => step(1),
+  '<': () => (tutoring() ? setHere('start') : step(-1)),
+  '>': () => (tutoring() ? setHere('end') : step(1)),
+  t: () => setMode(!tutoring()),
   '[': () => ready() && rotate(-1),
   ']': () => ready() && rotate(1),
   s: () => void save(),
@@ -328,10 +377,12 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   fn();
 });
-// 用滑鼠按按鈕不搶焦點,之後空白鍵仍是播放/暫停
-$('bar').addEventListener('mousedown', (e) => {
-  if (e.target instanceof Element && e.target.closest('button')) e.preventDefault();
-});
+// 用滑鼠按按鈕不搶焦點,之後空白鍵仍是播放/暫停(修剪把手要拿焦點,才能用 ← → 逐格)
+for (const id of ['bar', 'steps', 'side']) {
+  $(id).addEventListener('mousedown', (e) => {
+    if (e.target instanceof Element && e.target.closest('button:not(.handle)')) e.preventDefault();
+  });
+}
 for (const el of [seek, volume, $('rate')]) el.addEventListener('change', () => el.blur());
 
 document.addEventListener('dragover', (e) => {
@@ -358,9 +409,18 @@ document.addEventListener('mousemove', () => {
 });
 
 initClips({
-  current: () => (ready() && file ? { file, time: video.currentTime, angle } : null),
+  // 跳轉中 readyState 會暫時變低,這裡只看影片有沒有載入
+  current: () => (file && loaded ? { file, time: video.currentTime, angle } : null),
+  limit: () => (loaded && Number.isFinite(video.duration) ? Math.min(video.duration, videoEnd) : 0),
   canConvert: () => convertible,
-  preview,
+  show,
+  seek: (t) => {
+    video.pause();
+    jump(t);
+  },
+  step: (t, n) => stepTime(t, fps, n, Math.min(video.duration, videoEnd)),
+  mult: () => mult,
+  thumb,
   say,
 });
 needsVideo.forEach((b) => (b.disabled = true));
