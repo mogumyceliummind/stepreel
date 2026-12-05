@@ -1,4 +1,4 @@
-# 交接:播放器控制列改版已送出,下一步教學模式 PR 2 框選
+# 交接:播放器控制列改版已合併,下一步教學模式 PR 2 框選
 
 Visy · 2026-12-05
 
@@ -18,17 +18,16 @@ Visy · 2026-12-05
 ## 停在哪裡
 
 - 教學模式 PR 1 已合併:「觀看/教學」兩種模式、右側設定欄、步驟卡片列、修剪時間軸、循環這一步。
-- 控制列改版(D-0028)已送出:
+- 控制列改版(D-0028)已合併(#26):
   - 逐格格數、速度改成步進器;按鈕改成圖示,說明放在 `data-tip`。
   - 加了靜音鍵;速度、音量、靜音會記住。
   - 依輸出裝置記音量(`src/device-audio.ts`,預設關閉)。
-  - 檔案關聯補上 `icons`。
   - 版本 0.3.0。
 - 右側設定欄目前只有起訖、長度、方向;PR 2 的框選設定要加在這裡。
 
 ## 待辦(依順序)
 
-- [ ] Visy 合併控制列 PR 後實測:全螢幕圖示、依裝置記音量、重裝後的檔案圖示(`docs/PENDING.md` §1)
+- [ ] Visy 實測:全螢幕圖示、依裝置記音量(`docs/PENDING.md` §1)。檔案圖示顯示 Chrome 已查明是 Chrome 的限制,不再處理
 - [ ] PR 2:框選
   - 框畫在播放畫面上,框內拖拉是移動。
   - 比例與解析度照 D-0017;解析度是來源影片(轉過方向後)的像素。
@@ -43,7 +42,7 @@ Visy · 2026-12-05
 
 | 等誰 | 做什麼 |
 |---|---|
-| Visy | 合併控制列 PR,刪掉本機已合併的分支;實測項目見 `docs/PENDING.md` §1 |
+| Visy | 合併檔案圖示結論的文件 PR;實測項目見 `docs/PENDING.md` §1 |
 
 ## 接手時容易漏掉的事
 
@@ -55,7 +54,7 @@ Visy · 2026-12-05
 - repo 是公開的:另一個專案的名稱、網址與內部內容不要寫進本 repo。
 - 本機用 `pages-preview` 開過播放器後,`localhost:4173` 會留著 Service Worker;看到舊畫面先取消註冊、清 `stepreel-` 快取(`CONVENTIONS.md` §3)。
 - 內建 `/ship` 不跑 `rules-security-reviewer`、不覆寫交接檔;送出照 `.claude/skills/ship/SKILL.md`。
-- 沒有 `CLAUDE.local.md`:`after-merge` 的 git 指令給 Visy 自己跑(PowerShell 語法)。
+- Visy 長期授權 Claude commit、push 與開 PR,`after-merge` 也由 Claude 執行(`CLAUDE.local.md`、`~/.claude/CLAUDE.md`);Visy 只審核與合併。
 
 ## 新對話開場白
 

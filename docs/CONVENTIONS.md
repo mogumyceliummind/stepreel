@@ -95,12 +95,12 @@
 - **之後:** 量時間、格率、播放前先用 `tabs_context` 確認窗格是顯示的,隱藏時請使用者打開;播放元件本身也加了 `timeupdate` 的備援(D-0015 第 4 點),背景分頁不會卡住。
 - **來源:** 播放元件實作時發現(D-0015)
 
-### 設為預設程式後,檔案圖示是 Chrome
+### 設為預設程式後,檔案圖示是 Chrome(改不了)
 
 - **現象:** Windows 把影片的預設程式設成播放器後,檔案總管的影片縮圖角落顯示 Chrome 圖示,不是播放器的圖示。
-- **根因(登錄檔查證,修法未實機確認):** Chrome 為 `file_handlers` 建立的 ProgID 的 `DefaultIcon` 是空的(只有 `,0`),Windows 退回去用啟動器 exe 的圖示(Chrome)。同一個 App 的另一個 ProgID 有指向 App `.ico` 的 `DefaultIcon`。manifest 的 `file_handlers` 當時沒有 `icons`。
-- **之後:** `file_handlers` 都寫 `icons`。改了 `file_handlers` 後,已安裝的 App 要等 Chrome 更新 manifest,或解除安裝後重裝,才會重新註冊。
-- **來源:** Visy 實測回報(D-0023 補充)
+- **根因(實機測試):** 縮圖角落與檔案內容裡「開啟檔案」的圖示,來自 Chrome 註冊的啟動器 exe。那個 exe 是 Chrome 啟動器的複本,內嵌 Chrome 圖示,網頁這邊改不了。Chrome 為 `file_handlers` 建立的 ProgID,`DefaultIcon` 是空的(`,0`)。2026-12-05 手動把它指到 App 的 `.ico` 測試:縮圖角落與「開啟檔案」都沒變,只有內容視窗上方的檔案類型圖示變成空白頁,已改回 `,0`。
+- **之後:** 這是 Chrome 的限制,不再為它改程式或登錄檔(R-037)。manifest 的 `file_handlers` 保留 `icons`(標準欄位,其他系統可能會用)。改了 `file_handlers` 後,部署並在 App 裡更新,Windows 的檔案關聯沒有改變(實測:登錄檔與啟動器 exe 都沒變);解除安裝後重裝才會重新註冊(推論,未實測)。
+- **來源:** Visy 實測回報與測試(D-0023 補充)
 
 ### 內建瀏覽器能驗 Service Worker,不能驗安裝
 
