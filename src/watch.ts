@@ -17,6 +17,7 @@ const seek = $<HTMLInputElement>('seek');
 const volume = $<HTMLInputElement>('volume');
 const picker = $<HTMLInputElement>('file');
 const notice = $('notice');
+const osd = $('osd');
 const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'lasso-on', 'copy', 'clip-mark'].map((id) => $<HTMLButtonElement>(id));
 
 const DEFAULT_FPS = 30;
@@ -40,6 +41,9 @@ let fps = DEFAULT_FPS;
 /** 影像軌結束的時間;音軌常常比較長,逐格超過這裡會出現錯的畫面 */
 let videoEnd = Infinity;
 let noticeTimer = 0;
+let osdTimer = 0;
+/** 逐格時是程式暫停的,pause 事件不叫出控制列 */
+let quietPause = false;
 /** 目前這支影片能不能轉檔 */
 let convertible: Promise<boolean> = Promise.resolve(false);
 /** 影片載入後要做的事;沒有就從頭播 */
@@ -58,6 +62,15 @@ function say(text: string, ms = 2000) {
   if (ms) noticeTimer = window.setTimeout(() => (notice.hidden = true), ms);
 }
 
+/** 角落的短暫提示:逐格、調速度的快捷鍵用,只在觀看模式(D-0029) */
+function hint(text: string) {
+  if (tutoring()) return;
+  clearTimeout(osdTimer);
+  osd.textContent = text;
+  osd.hidden = false;
+  osdTimer = window.setTimeout(() => (osd.hidden = true), 1200);
+}
+
 function clock(sec: number): string {
   const s = Number.isFinite(sec) ? Math.floor(sec) : 0;
   const h = Math.floor(s / 3600);
@@ -65,8 +78,16 @@ function clock(sec: number): string {
   return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** 到百分之一秒,逐格時看得出差別 */
+function clockFine(sec: number): string {
+  const cs = Math.floor(((Number.isFinite(sec) ? sec : 0) % 1) * 100);
+  return `${clock(sec)}.${String(cs).padStart(2, '0')}`;
+}
+
 function syncTime() {
   seek.value = String(video.currentTime);
+  const d = video.duration;
+  seek.style.setProperty('--p', String(Number.isFinite(d) && d > 0 ? Math.min(1, video.currentTime / d) : 0));
   $('now').textContent = clock(video.currentTime);
 }
 
@@ -146,10 +167,22 @@ function toggle() {
   else video.pause();
 }
 
-function step(dir: -1 | 1) {
-  if (!ready()) return;
+function step(dir: -1 | 1): boolean {
+  if (!ready()) return false;
+  if (!video.paused) quietPause = true;
   video.pause();
   video.currentTime = stepTime(video.currentTime, fps, dir * mult, Math.min(video.duration, videoEnd));
+  return true;
+}
+
+/** 用快捷鍵逐格:控制列不出來,角落顯示跳了幾格與時間 */
+function stepKey(dir: -1 | 1) {
+  if (step(dir)) hint(`${dir > 0 ? '+' : '−'}${mult} 格 · ${clockFine(video.currentTime)}`);
+}
+
+function rateKey(r: number) {
+  setRate(r);
+  hint(`速度 ${rate}×`);
 }
 
 /** 跳到步驟的影片與位置並暫停;是另一支影片的就先開那一支 */
@@ -425,10 +458,10 @@ picker.addEventListener('change', () => {
 const KEYS: Record<string, () => void> = {
   ' ': toggle,
   k: toggle,
-  ',': () => step(-1),
-  '.': () => step(1),
-  '<': () => (tutoring() ? setHere('start') : step(-1)),
-  '>': () => (tutoring() ? setHere('end') : step(1)),
+  ',': () => stepKey(-1),
+  '.': () => stepKey(1),
+  '<': () => (tutoring() ? setHere('start') : stepKey(-1)),
+  '>': () => (tutoring() ? setHere('end') : stepKey(1)),
   t: () => setMode(!tutoring()),
   '[': () => ready() && rotate(-1),
   ']': () => ready() && rotate(1),
@@ -440,18 +473,22 @@ const KEYS: Record<string, () => void> = {
   escape: () => (lassoActive() ? endLasso() : dropPending()),
   f: fullscreen,
   m: () => (video.muted = !video.muted),
-  '-': () => setRate(rate - RATE_STEP),
-  '=': () => setRate(rate + RATE_STEP),
-  '+': () => setRate(rate + RATE_STEP),
-  '0': () => setRate(1),
+  '-': () => rateKey(rate - RATE_STEP),
+  '=': () => rateKey(rate + RATE_STEP),
+  '+': () => rateKey(rate + RATE_STEP),
+  '0': () => rateKey(1),
   arrowleft: () => ready() && jump(video.currentTime - 5),
   arrowright: () => ready() && jump(video.currentTime + 5),
   arrowup: () => setVolume(video.volume + 0.05),
   arrowdown: () => setVolume(video.volume - 0.05),
 };
+/** 觀看模式下不叫出控制列的快捷鍵(D-0029) */
+const QUIET = new Set([',', '.', '<', '>', '-', '=', '+', '0']);
 document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target === $('clip-title')) return;
   const key = e.key.toLowerCase();
+  const quiet = !tutoring() && !e.ctrlKey && !e.metaKey && !e.altKey && QUIET.has(key);
+  if (!quiet) wake();
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target === $('clip-title')) return;
   // 焦點在控制項上時,空白鍵與方向鍵留給控制項
   const onControl = e.target instanceof Element && e.target.closest('button, input, select');
   if (onControl && (key === ' ' || key.startsWith('arrow'))) return;
@@ -482,14 +519,42 @@ document.addEventListener('drop', (e) => {
   if (f) open(f);
 });
 
-// 全螢幕時,滑鼠停住就收起控制列
+// 沒有操作時收起控制列(D-0029):觀看模式視窗與全螢幕都收,教學模式只在全螢幕收
+const IDLE_MS = 2500;
 let idleTimer = 0;
-document.addEventListener('mousemove', () => {
+function canHide(): boolean {
+  if (document.querySelector('#bar:hover, #side:hover, #steps:hover')) return false;
+  if (tutoring()) return document.fullscreenElement !== null;
+  return loaded && !video.ended && !lassoActive();
+}
+function wake() {
   const root = document.documentElement;
   root.classList.remove('idle');
   clearTimeout(idleTimer);
-  idleTimer = window.setTimeout(() => root.classList.add('idle'), 2500);
+  idleTimer = window.setTimeout(() => {
+    if (canHide()) root.classList.add('idle');
+  }, IDLE_MS);
+}
+for (const ev of ['mousemove', 'pointerdown'] as const) document.addEventListener(ev, wake);
+document.addEventListener('fullscreenchange', wake);
+video.addEventListener('play', wake);
+video.addEventListener('ended', wake);
+video.addEventListener('pause', () => {
+  if (quietPause) quietPause = false;
+  else wake();
 });
+
+// 進度條上方顯示滑鼠位置的時間;拇指寬 16px,可點的範圍左右各內縮 8px
+const seekTip = $('seek-tip');
+$('seek-wrap').addEventListener('pointermove', (e) => {
+  if (seek.disabled || !Number.isFinite(video.duration)) return;
+  const r = seek.getBoundingClientRect();
+  const k = Math.min(1, Math.max(0, (e.clientX - r.left - 8) / (r.width - 16)));
+  seekTip.textContent = clock(k * video.duration);
+  seekTip.style.left = `${Math.min(r.width - 24, Math.max(24, e.clientX - r.left))}px`;
+  seekTip.hidden = false;
+});
+$('seek-wrap').addEventListener('pointerleave', () => (seekTip.hidden = true));
 
 initClips({
   // 跳轉中 readyState 會暫時變低,這裡只看影片有沒有載入
