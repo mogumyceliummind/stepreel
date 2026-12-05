@@ -1,4 +1,5 @@
 // 影片播放器:開啟本機影片,旋轉、逐格、存下畫面。安裝後可在系統設為影片的預設程式(file_handlers)。
+import { initDeviceAudio, remember as rememberDevice } from './device-audio';
 import { dropPending, hasUnexported, initClips, loopTarget, mark, onRotate, onTime, onVideo, setHere, setMode, tutoring, type Clip } from './clips';
 import { framePng, frameSize, snapFps, stamp, stepTime } from './frames';
 import { endLasso, lassoActive, lassoRegion, startLasso } from './lasso';
@@ -20,9 +21,18 @@ const needsVideo = ['play', 'back', 'next', 'left', 'right', 'save', 'lasso-on',
 
 const DEFAULT_FPS = 30;
 const MULT_KEY = 'stepreel-watch-step';
-const mults = [...document.querySelectorAll<HTMLButtonElement>('#mult button')];
+const RATE_KEY = 'stepreel-watch-rate';
+/** 音量與靜音,存成 { volume, muted } */
+const AUDIO_KEY = 'stepreel-watch-audio';
+/** 逐格一次最多跳幾格;步進器每次乘或除以 2 */
+const MAX_MULT = 8;
+/** 播放速度的範圍與步進器每次的增減 */
+const RATE_MIN = 0.25;
+const RATE_MAX = 4;
+const RATE_STEP = 0.25;
 /** 逐格一次跳幾格 */
 let mult = 1;
+let rate = 1;
 let file: File | null = null;
 let url = '';
 let angle: Clip['angle'] = 0;
@@ -96,7 +106,7 @@ function open(f: File) {
   setAngle(0);
   needsVideo.forEach((b) => (b.disabled = true));
   video.src = url;
-  video.playbackRate = Number($<HTMLSelectElement>('rate').value);
+  video.playbackRate = rate;
   convertible = inspect(f);
 }
 
@@ -199,9 +209,48 @@ function frameLoop() {
   requestAnimationFrame(frameLoop);
 }
 
-function setMult(n: number) {
-  mult = n;
-  mults.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.value) === n)));
+/** 存設定;不能存(隱私模式、空間滿)就只在這次有效 */
+function remember(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // 不處理
+  }
+}
+
+function recall(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+function setMult(n: number, save = true) {
+  mult = Math.min(MAX_MULT, Math.max(1, n));
+  $('mult-value').textContent = `x${mult}`;
+  $('mult-value').setAttribute('aria-label', `每次跳 ${mult} 格,按一下恢復 1 格`);
+  limit('mult-down', mult <= 1, 'mult-value');
+  limit('mult-up', mult >= MAX_MULT, 'mult-value');
+  if (save) remember(MULT_KEY, mult);
+}
+
+function setRate(r: number, save = true) {
+  // 取到 0.25 的倍數,避免連按累積出 0.7500001
+  rate = Math.min(RATE_MAX, Math.max(RATE_MIN, Math.round(r / RATE_STEP) * RATE_STEP));
+  video.playbackRate = rate;
+  $('rate-value').textContent = `${rate}×`;
+  $('rate-value').setAttribute('aria-label', `速度 ${rate} 倍,按一下恢復`);
+  limit('rate-down', rate <= RATE_MIN, 'rate-value');
+  limit('rate-up', rate >= RATE_MAX, 'rate-value');
+  if (save) remember(RATE_KEY, rate);
+}
+
+/** 步進器到上下限時停用按鈕;焦點在它上面就移到中間的數值,鍵盤使用者不會掉到頁首 */
+function limit(id: string, off: boolean, fallback: string) {
+  const b = $<HTMLButtonElement>(id);
+  if (off && document.activeElement === b) $(fallback).focus();
+  b.disabled = off;
 }
 
 function lasso() {
@@ -283,7 +332,13 @@ video.addEventListener('seeking', syncTime);
 video.addEventListener('seeking', onTime);
 video.addEventListener('seeked', () => (lastTime = video.currentTime));
 for (const e of ['play', 'pause']) {
-  video.addEventListener(e, () => ($('play').textContent = video.paused ? '播放' : '暫停'));
+  video.addEventListener(e, () => {
+    const play = $('play');
+    const word = video.paused ? '播放' : '暫停';
+    play.classList.toggle('playing', !video.paused);
+    play.setAttribute('aria-label', word);
+    play.dataset.tip = `${word}(空白鍵)`;
+  });
 }
 video.addEventListener('play', endLasso);
 video.addEventListener('play', () => {
@@ -299,7 +354,35 @@ video.addEventListener('ended', () => {
   jump(back);
   void video.play().catch(() => {});
 });
-video.addEventListener('volumechange', () => (volume.value = String(video.muted ? 0 : video.volume)));
+/** 音量條留著靜音前的音量,只把喇叭打叉 */
+function syncVolume() {
+  volume.value = String(video.volume);
+  const mute = $('mute');
+  mute.setAttribute('aria-pressed', String(video.muted));
+  mute.dataset.tip = video.muted ? '取消靜音(M)' : '靜音(M)';
+  mute.dataset.level = video.volume === 0 ? '0' : video.volume < 0.5 ? '1' : '2';
+  volume.parentElement?.classList.toggle('muted', video.muted);
+}
+
+/** 說明框放不下時改成對齊按鈕的左或右邊;寬度用字型估算,::after 量不到 */
+let tipCtx: CanvasRenderingContext2D | null = null;
+function alignTip(el: HTMLElement) {
+  const text = el.dataset.tip ?? '';
+  tipCtx ??= document.createElement('canvas').getContext('2d');
+  if (!tipCtx) return;
+  tipCtx.font = `12px ${getComputedStyle(el).fontFamily}`;
+  const half = (tipCtx.measureText(text).width + 18) / 2;
+  const r = el.getBoundingClientRect();
+  const mid = r.left + r.width / 2;
+  const align = mid - half < 4 ? 'start' : mid + half > document.documentElement.clientWidth - 4 ? 'end' : '';
+  if (align) el.dataset.tipAlign = align;
+  else delete el.dataset.tipAlign;
+}
+video.addEventListener('volumechange', () => {
+  syncVolume();
+  remember(AUDIO_KEY, { volume: video.volume, muted: video.muted });
+  rememberDevice();
+});
 video.addEventListener('error', () => {
   needsVideo.forEach((b) => (b.disabled = true));
   say(`這個瀏覽器不能播「${file?.name ?? ''}」的格式`, 0);
@@ -319,16 +402,13 @@ on('lasso-on', lasso);
 on('lasso-save', () => void save());
 on('lasso-copy', () => void copy());
 on('lasso-cancel', endLasso);
-for (const b of mults) {
-  b.addEventListener('click', () => {
-    setMult(Number(b.value));
-    try {
-      localStorage.setItem(MULT_KEY, b.value);
-    } catch {
-      // 不能存就只在這次有效
-    }
-  });
-}
+on('mult-down', () => setMult(mult / 2));
+on('mult-up', () => setMult(mult * 2));
+on('mult-value', () => setMult(1));
+on('rate-down', () => setRate(rate - RATE_STEP));
+on('rate-up', () => setRate(rate + RATE_STEP));
+on('rate-value', () => setRate(1));
+on('mute', () => (video.muted = !video.muted));
 on('full', fullscreen);
 on('open', () => picker.click());
 on('open-big', () => picker.click());
@@ -336,7 +416,6 @@ video.addEventListener('click', toggle);
 video.addEventListener('dblclick', fullscreen);
 seek.addEventListener('input', () => jump(Number(seek.value)));
 volume.addEventListener('input', () => setVolume(Number(volume.value)));
-$('rate').addEventListener('change', (e) => (video.playbackRate = Number((e.target as HTMLSelectElement).value)));
 picker.addEventListener('change', () => {
   const f = picker.files?.[0];
   picker.value = ''; // 再選同一個檔案也要觸發
@@ -361,6 +440,10 @@ const KEYS: Record<string, () => void> = {
   escape: () => (lassoActive() ? endLasso() : dropPending()),
   f: fullscreen,
   m: () => (video.muted = !video.muted),
+  '-': () => setRate(rate - RATE_STEP),
+  '=': () => setRate(rate + RATE_STEP),
+  '+': () => setRate(rate + RATE_STEP),
+  '0': () => setRate(1),
   arrowleft: () => ready() && jump(video.currentTime - 5),
   arrowright: () => ready() && jump(video.currentTime + 5),
   arrowup: () => setVolume(video.volume + 0.05),
@@ -383,7 +466,7 @@ for (const id of ['bar', 'steps', 'side']) {
     if (e.target instanceof Element && e.target.closest('button:not(.handle)')) e.preventDefault();
   });
 }
-for (const el of [seek, volume, $('rate')]) el.addEventListener('change', () => el.blur());
+for (const el of [seek, volume]) el.addEventListener('change', () => el.blur());
 
 document.addEventListener('dragover', (e) => {
   e.preventDefault();
@@ -424,12 +507,23 @@ initClips({
   say,
 });
 needsVideo.forEach((b) => (b.disabled = true));
-try {
-  const saved = Number(localStorage.getItem(MULT_KEY));
-  if (mults.some((b) => Number(b.value) === saved)) setMult(saved);
-} catch {
-  // 讀不到就用預設的 1 格
+for (const ev of ['pointerenter', 'focusin'] as const) {
+  document.addEventListener(ev, (e) => {
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-tip]') : null;
+    if (el) alignTip(el);
+  }, true);
 }
+// 讀回上次的設定;沒有或不合法就用預設值
+const savedMult = Number(recall(MULT_KEY));
+setMult([1, 2, 4, 8].includes(savedMult) ? savedMult : 1, false);
+const savedRate = Number(recall(RATE_KEY));
+setRate(savedRate >= RATE_MIN && savedRate <= RATE_MAX ? savedRate : 1, false);
+const audio = recall(AUDIO_KEY) as { volume?: unknown; muted?: unknown } | null;
+if (typeof audio?.volume === 'number' && audio.volume >= 0 && audio.volume <= 1) video.volume = audio.volume;
+if (typeof audio?.muted === 'boolean') video.muted = audio.muted;
+syncVolume();
+// 開著時,裝置記過的音量會蓋過上面的全域值
+initDeviceAudio({ video, button: $<HTMLButtonElement>('device-audio'), say });
 
 // 離線可用(D-0025);版本號、檢查更新、提示新版(D-0026)
 const checkUpdate = initUpdates({

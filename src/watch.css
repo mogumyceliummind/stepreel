@@ -2,8 +2,9 @@
 :root { color-scheme: dark; --bg: #16161a; --line: #3a3a44; --accent: #5b8def; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* 整頁 App 不捲動;也避免隱藏中的說明框超出邊緣時撐出捲軸 */
 body {
-  margin: 0; height: 100dvh; display: flex; flex-direction: column;
+  margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
   background: var(--bg); color: #e8e8ee; font: 14px/1.4 system-ui, 'Noto Sans TC', sans-serif;
 }
 #main { flex: 1; min-height: 0; display: flex; }
@@ -52,8 +53,53 @@ button, select {
   background: #26262d; border: 1px solid var(--line); border-radius: 6px;
 }
 button:hover { background: #32323b; }
-#mult button { padding: 5px 8px; }
-#mult [aria-pressed='true'] { background: #3567cf; border-color: #3567cf; }
+/* 圖示按鈕:和文字按鈕同高 */
+button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; }
+.icon svg {
+  display: block; width: 18px; height: 18px;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.icon.small { padding: 6px 4px; }
+.icon.small svg { width: 14px; height: 18px; }
+/* 步進器:減、數值、加連成一顆 */
+.stepper { display: inline-flex; align-items: center; }
+.stepper > .dim { margin-right: 6px; }
+.stepper button { border-radius: 0; }
+.stepper button:first-of-type { border-radius: 6px 0 0 6px; }
+.stepper button:last-of-type { border-radius: 0 6px 6px 0; }
+.stepper button + button { border-left-width: 0; }
+.stepper .value { min-width: 50px; padding: 5px 4px; text-align: center; font-variant-numeric: tabular-nums; }
+#full .leave, :fullscreen #full .enter { display: none; }
+#play .go path { fill: currentColor; }
+#play .hold, #play.playing .go { display: none; }
+#play.playing .hold { display: block; }
+#lasso-on[aria-pressed='true'], #device-audio[aria-pressed='true'] { background: #3567cf; border-color: #3567cf; }
+:fullscreen #full .leave { display: block; }
+/* 喇叭:依音量顯示 0 ~ 2 條聲波,靜音時打叉 */
+#mute .x, #mute[data-level='0'] .w1, #mute[data-level='0'] .w2, #mute[data-level='1'] .w2 { display: none; }
+#mute[aria-pressed='true'] .x { display: block; }
+#mute[aria-pressed='true'] .w1, #mute[aria-pressed='true'] .w2 { display: none; }
+#mute[aria-pressed='true'] { color: #ff8a80; }
+.volume { align-items: center; gap: 6px; }
+.volume.muted #volume { opacity: 0.4; }
+/* 滑鼠停留或鍵盤移到時的說明;控制列在下方,所以往上冒 */
+[data-tip] { position: relative; }
+/* 靠近視窗邊緣時 data-tip-align 改成對齊按鈕的左或右邊(watch.ts 的 alignTip) */
+[data-tip]::after {
+  --tx: -50%;
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 10;
+  padding: 4px 8px; font-size: 12px; white-space: nowrap; color: #e8e8ee; pointer-events: none;
+  background: #000; border: 1px solid var(--line); border-radius: 6px;
+  opacity: 0; translate: var(--tx) 2px; transition: opacity 0.12s, translate 0.12s;
+}
+/* 停用的按鈕整顆半透明,說明框也會透明疊在別的東西上,乾脆不顯示 */
+[data-tip]:disabled::after { display: none; }
+[data-tip-align='start']::after { --tx: 0; left: 0; }
+[data-tip-align='end']::after { --tx: 0; left: auto; right: 0; }
+[data-tip]:hover::after, [data-tip]:focus-visible::after {
+  opacity: 1; translate: var(--tx) 0; transition-delay: 0.35s;
+}
+@media (prefers-reduced-motion: reduce) { [data-tip]::after { transition: none; } }
 button.primary { background: #3567cf; border-color: #3567cf; }
 button:disabled { opacity: 0.4; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

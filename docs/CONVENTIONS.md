@@ -95,6 +95,13 @@
 - **之後:** 量時間、格率、播放前先用 `tabs_context` 確認窗格是顯示的,隱藏時請使用者打開;播放元件本身也加了 `timeupdate` 的備援(D-0015 第 4 點),背景分頁不會卡住。
 - **來源:** 播放元件實作時發現(D-0015)
 
+### 設為預設程式後,檔案圖示是 Chrome
+
+- **現象:** Windows 把影片的預設程式設成播放器後,檔案總管的影片縮圖角落顯示 Chrome 圖示,不是播放器的圖示。
+- **根因(登錄檔查證,修法未實機確認):** Chrome 為 `file_handlers` 建立的 ProgID 的 `DefaultIcon` 是空的(只有 `,0`),Windows 退回去用啟動器 exe 的圖示(Chrome)。同一個 App 的另一個 ProgID 有指向 App `.ico` 的 `DefaultIcon`。manifest 的 `file_handlers` 當時沒有 `icons`。
+- **之後:** `file_handlers` 都寫 `icons`。改了 `file_handlers` 後,已安裝的 App 要等 Chrome 更新 manifest,或解除安裝後重裝,才會重新註冊。
+- **來源:** Visy 實測回報(D-0023 補充)
+
 ### 內建瀏覽器能驗 Service Worker,不能驗安裝
 
 - **現象:** 範本原本寫「內建瀏覽器註冊 Service Worker 會失敗」;做 D-0022 時在內建瀏覽器開 `pages-preview`(`localhost`),註冊、快取、停掉伺服器後離線載入、換版提示都正常。

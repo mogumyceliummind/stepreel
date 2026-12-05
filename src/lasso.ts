@@ -5,6 +5,8 @@ const root = document.getElementById('lasso') as HTMLDivElement;
 const svg = root.querySelector('svg') as SVGSVGElement;
 const lines = svg.querySelectorAll('path');
 const bar = document.getElementById('lasso-bar') as HTMLDivElement;
+/** 控制列的套索鈕,圈選中顯示成按下 */
+const toggle = document.getElementById('lasso-on');
 
 /** 座標是旋轉後畫面的原尺寸像素 */
 let points: Point[] = [];
@@ -19,10 +21,12 @@ export const lassoRegion = () => (closed ? points : undefined);
 export function startLasso(w: number, h: number) {
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   root.hidden = false;
+  toggle?.setAttribute('aria-pressed', 'true');
 }
 
 export function endLasso() {
   root.hidden = true;
+  toggle?.setAttribute('aria-pressed', 'false');
   clear();
 }
 
