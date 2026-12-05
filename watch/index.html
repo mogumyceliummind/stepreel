@@ -27,6 +27,8 @@
           </div>
         </div>
         <p id="notice" role="status" hidden></p>
+        <!-- 逐格、調速度的快捷鍵只在角落提示,不叫出控制列(D-0029) -->
+        <p id="osd" aria-hidden="true" hidden></p>
       </main>
       <!-- 教學模式的設定欄(D-0027) -->
       <aside id="side" class="tutor-only" aria-label="步驟設定">
@@ -54,6 +56,7 @@
         <span id="now">0:00</span>
         <div id="seek-wrap">
           <div id="marks" aria-hidden="true"></div>
+          <span id="seek-tip" aria-hidden="true" hidden></span>
           <input id="seek" type="range" min="0" max="0" step="any" value="0" aria-label="播放位置" disabled />
         </div>
         <span id="total">0:00</span>
