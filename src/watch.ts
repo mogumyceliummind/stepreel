@@ -3,6 +3,7 @@ import { dropPending, hasUnexported, initClips, mark, type Clip } from './clips'
 import { framePng, frameSize, snapFps, stamp, stepTime } from './frames';
 import { endLasso, lassoActive, lassoRegion, startLasso } from './lasso';
 import { initUpdates } from './pwa';
+import { version } from '../package.json';
 
 interface LaunchQueue {
   setConsumer(fn: (p: { files?: readonly FileSystemFileHandle[] }) => void): void;
@@ -370,16 +371,29 @@ try {
   // 讀不到就用預設的 1 格
 }
 
-// 離線可用、提示新版(D-0025)
-initUpdates({
+// 離線可用(D-0025);版本號、檢查更新、提示新版(D-0026)
+const checkUpdate = initUpdates({
   updateState: $('update'),
   reloadBtn: $<HTMLButtonElement>('update-reload'),
   canReload: () => {
     // 片段不保存,重新載入就沒了
-    if (hasUnexported()) say('先匯出或刪除片段,再重新載入', 4000);
+    if (hasUnexported()) say('先匯出或刪除片段,再更新', 4000);
     return !hasUnexported();
   },
 });
+$('version').textContent = `v${version}`;
+if (checkUpdate) {
+  const b = $<HTMLButtonElement>('check-update');
+  b.hidden = false;
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    b.textContent = '檢查中…';
+    const r = await checkUpdate();
+    b.disabled = false;
+    b.textContent = '檢查更新';
+    say({ latest: '已是最新版本', available: '有新版本,按下方的「立即更新」', failed: '無法確認有沒有新版本,請稍後再試' }[r], 4000);
+  });
+}
 
 // 從檔案總管開啟(安裝後)
 const queue = (window as unknown as { launchQueue?: LaunchQueue }).launchQueue;
