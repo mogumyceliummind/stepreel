@@ -1,7 +1,8 @@
 // 影片播放器:開啟本機影片,旋轉、逐格、存下畫面。安裝後可在系統設為影片的預設程式(file_handlers)。
-import { dropPending, initClips, mark, type Clip } from './clips';
+import { dropPending, hasUnexported, initClips, mark, type Clip } from './clips';
 import { framePng, frameSize, snapFps, stamp, stepTime } from './frames';
 import { endLasso, lassoActive, lassoRegion, startLasso } from './lasso';
+import { initUpdates } from './pwa';
 
 interface LaunchQueue {
   setConsumer(fn: (p: { files?: readonly FileSystemFileHandle[] }) => void): void;
@@ -368,6 +369,17 @@ try {
 } catch {
   // 讀不到就用預設的 1 格
 }
+
+// 離線可用、提示新版(D-0025)
+initUpdates({
+  updateState: $('update'),
+  reloadBtn: $<HTMLButtonElement>('update-reload'),
+  canReload: () => {
+    // 片段不保存,重新載入就沒了
+    if (hasUnexported()) say('先匯出或刪除片段,再重新載入', 4000);
+    return !hasUnexported();
+  },
+});
 
 // 從檔案總管開啟(安裝後)
 const queue = (window as unknown as { launchQueue?: LaunchQueue }).launchQueue;
