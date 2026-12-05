@@ -25,9 +25,9 @@
 
 | 規則 | 為什麼 | 來源 |
 |---|---|---|
-| Service Worker 的快取清單由建置算出(`vite.pwa.ts`),不手寫;錄製頁新增模組或改成動態載入會自動算進去 | 檔名有雜湊,手寫清單每次建置都會錯 | D-0022 |
+| Service Worker 的快取清單由建置算出(`vite.pwa.ts`),不手寫;錄製頁、播放器新增模組或改成動態載入會自動算進去 | 檔名有雜湊,手寫清單每次建置都會錯 | D-0022 |
 | `step-reel.js` 與試播頁、M1 頁不進 Service Worker 的快取;Service Worker 只攔清單內的請求 | `step-reel.js` 是給別人嵌入的線上版,快取會擋住更新(D-0020) | D-0022 |
-| 快取名稱一律 `stepreel-` 開頭,清舊版只刪這個前綴 | `mogumyceliummind.github.io` 底下其他專案共用同一個 origin 的快取 | D-0022 |
+| 快取名稱是 `stepreel-`(錄製頁)或 `stepreel-watch-`(播放器)加版本,清舊版只刪自己的 | `mogumyceliummind.github.io` 底下其他專案和另一個 App 共用同一個 origin 的快取 | D-0022、D-0025 |
 | 換 PWA 圖示:改 `scripts/make-icons.mjs` 後 `node scripts/make-icons.mjs`,或直接換 `public/icons/` 的檔案(檔名不變) | manifest 引用固定檔名 | D-0022 |
 | 本機測 PWA 用 `pages-preview`(先 `npm run build`);測完在頁面的開發者工具取消註冊 Service Worker、清掉 `stepreel-` 快取,否則下次在同一個 port 開的是快取的舊版 | 開發伺服器不註冊 SW;`localhost:4173` 上的 SW 會一直留著 | D-0022 |
 

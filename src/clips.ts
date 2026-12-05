@@ -131,6 +131,9 @@ export function dropPending() {
   render();
 }
 
+/** 匯出中,或有還沒匯出的片段 */
+export const hasUnexported = () => !!job || (clips.length > 0 && revision !== exported);
+
 async function run() {
   if (job || !clips.length) return;
   const todo = clips.map((c) => ({ ...c }));
@@ -188,7 +191,7 @@ export function initClips(p: Player) {
   cancelBtn.addEventListener('click', () => job?.abort());
   title.addEventListener('input', () => revision++);
   window.addEventListener('beforeunload', (e) => {
-    if (job || (clips.length && revision !== exported)) e.preventDefault();
+    if (hasUnexported()) e.preventDefault();
   });
   render();
 }
