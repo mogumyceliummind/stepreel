@@ -25,6 +25,7 @@ const MULT_KEY = 'stepreel-watch-step';
 const RATE_KEY = 'stepreel-watch-rate';
 /** 音量與靜音,存成 { volume, muted } */
 const AUDIO_KEY = 'stepreel-watch-audio';
+const REPEAT_KEY = 'stepreel-watch-repeat';
 /** 逐格一次最多跳幾格;步進器每次乘或除以 2 */
 const MAX_MULT = 8;
 /** 播放速度的範圍與步進器每次的增減 */
@@ -34,6 +35,8 @@ const RATE_STEP = 0.25;
 /** 逐格一次跳幾格 */
 let mult = 1;
 let rate = 1;
+/** 整支影片循環播放(D-0030) */
+let repeat = false;
 let file: File | null = null;
 let url = '';
 let angle: Clip['angle'] = 0;
@@ -128,6 +131,7 @@ function open(f: File) {
   needsVideo.forEach((b) => (b.disabled = true));
   video.src = url;
   video.playbackRate = rate;
+  syncRepeat();
   convertible = inspect(f);
 }
 
@@ -222,6 +226,7 @@ async function thumb(): Promise<string> {
 
 /** 檢查要不要循環選中的步驟,並更新修剪時間軸的指針 */
 function tick() {
+  syncRepeat();
   const t = video.currentTime;
   // 播到結尾時留著結尾前的位置,給 ended 判斷要不要循環
   if (video.ended) return onTime();
@@ -277,6 +282,23 @@ function setRate(r: number, save = true) {
   limit('rate-down', rate <= RATE_MIN, 'rate-value');
   limit('rate-up', rate >= RATE_MAX, 'rate-value');
   if (save) remember(RATE_KEY, rate);
+}
+
+function setRepeat(on: boolean, save = true) {
+  repeat = on;
+  syncRepeat();
+  $('repeat').setAttribute('aria-pressed', String(on));
+  $('repeat').dataset.tip = `循環播放:${on ? '開' : '關'}(L)`;
+  if (save) remember(REPEAT_KEY, on);
+}
+
+/**
+ * 原生的 loop 接回開頭時不會觸發 pause、ended,控制列不會每一輪跳出來。
+ * 只在播放中打開:暫停時跳到結尾,瀏覽器也會因為 loop 跳回開頭。
+ * 教學模式不用,否則「循環這一步」標到影片結尾時會回到影片開頭;由 ended 處理。
+ */
+function syncRepeat() {
+  video.loop = repeat && !video.paused && !tutoring();
 }
 
 /** 步進器到上下限時停用按鈕;焦點在它上面就移到中間的數值,鍵盤使用者不會掉到頁首 */
@@ -366,6 +388,7 @@ video.addEventListener('seeking', onTime);
 video.addEventListener('seeked', () => (lastTime = video.currentTime));
 for (const e of ['play', 'pause']) {
   video.addEventListener(e, () => {
+    syncRepeat();
     const play = $('play');
     const word = video.paused ? '播放' : '暫停';
     play.classList.toggle('playing', !video.paused);
@@ -380,9 +403,9 @@ video.addEventListener('play', () => {
   requestAnimationFrame(frameLoop);
 });
 video.addEventListener('timeupdate', tick); // 背景分頁的 requestAnimationFrame 很慢
-// 步驟標到影片最後一格時,播到結尾就停了,走不到終點的判斷
+// 步驟標到影片最後一格時,播到結尾就停了,走不到終點的判斷;不循環步驟時才看整支循環
 video.addEventListener('ended', () => {
-  const back = loopTarget(lastTime, Infinity);
+  const back = loopTarget(lastTime, Infinity) ?? (repeat ? 0 : null);
   if (back === null) return;
   jump(back);
   void video.play().catch(() => {});
@@ -441,6 +464,7 @@ on('mult-value', () => setMult(1));
 on('rate-down', () => setRate(rate - RATE_STEP));
 on('rate-up', () => setRate(rate + RATE_STEP));
 on('rate-value', () => setRate(1));
+on('repeat', () => setRepeat(!repeat));
 on('mute', () => (video.muted = !video.muted));
 on('full', fullscreen);
 on('open', () => picker.click());
@@ -473,6 +497,7 @@ const KEYS: Record<string, () => void> = {
   escape: () => (lassoActive() ? endLasso() : dropPending()),
   f: fullscreen,
   m: () => (video.muted = !video.muted),
+  l: () => setRepeat(!repeat),
   '-': () => rateKey(rate - RATE_STEP),
   '=': () => rateKey(rate + RATE_STEP),
   '+': () => rateKey(rate + RATE_STEP),
@@ -583,6 +608,7 @@ const savedMult = Number(recall(MULT_KEY));
 setMult([1, 2, 4, 8].includes(savedMult) ? savedMult : 1, false);
 const savedRate = Number(recall(RATE_KEY));
 setRate(savedRate >= RATE_MIN && savedRate <= RATE_MAX ? savedRate : 1, false);
+setRepeat(recall(REPEAT_KEY) === true, false);
 const audio = recall(AUDIO_KEY) as { volume?: unknown; muted?: unknown } | null;
 if (typeof audio?.volume === 'number' && audio.volume >= 0 && audio.volume <= 1) video.volume = audio.volume;
 if (typeof audio?.muted === 'boolean') video.muted = audio.muted;
