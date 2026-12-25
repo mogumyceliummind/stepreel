@@ -98,7 +98,7 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 #play .go path { fill: currentColor; }
 #play .hold, #play.playing .go { display: none; }
 #play.playing .hold { display: block; }
-#lasso-on[aria-pressed='true'], #device-audio[aria-pressed='true'] { background: #3567cf; border-color: #3567cf; }
+#lasso-on[aria-pressed='true'], #repeat[aria-pressed='true'], #device-audio[aria-pressed='true'] { background: #3567cf; border-color: #3567cf; }
 :fullscreen #full .leave { display: block; }
 /* 喇叭:依音量顯示 0 ~ 2 條聲波,靜音時打叉 */
 #mute .x, #mute[data-level='0'] .w1, #mute[data-level='0'] .w2, #mute[data-level='1'] .w2 { display: none; }
